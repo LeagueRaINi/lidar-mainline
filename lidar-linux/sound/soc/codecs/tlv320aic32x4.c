@@ -18,6 +18,7 @@
 #include <linux/pm.h>
 #include <linux/regulator/consumer.h>
 #include <linux/slab.h>
+#include <linux/workqueue.h>
 
 #include <sound/core.h>
 #include <sound/initval.h>
@@ -69,8 +70,19 @@ struct aic32x4_priv {
 
 	/* DAC biquads A-C, left then right (AIC32X4_BIQUAD_BYTES) */
 	u8 dac_biquads[AIC32X4_BIQUAD_BYTES];
-	/* Both DACs play (L+R)/2 */
-	bool dac_mix;
+	/* What the DACs play, enum aic32x4_dac_path */
+	unsigned int dac_path;
+	/* A coefficient swap was requested and has not been seen yet */
+	bool dac_swap_pending;
+	/* ... towards buffer B (else A) */
+	bool dac_swap_to_b;
+	unsigned int dac_swap_tries;
+	struct delayed_work dac_swap_work;
+	struct snd_soc_component *component;
+	/* DAC mute: the filters may not be in (kept muted), the stream's */
+	struct mutex dac_mute_lock;
+	bool dac_filters_bad;
+	bool dac_stream_muted;
 	/* Channels of the current playback stream */
 	unsigned int dac_channels;
 
@@ -78,39 +90,204 @@ struct aic32x4_priv {
 };
 
 /*
- * The coefficient RAM can only be written while the DACs are powered down:
- * the stored coefficients are written right away if both DACs are off, and
- * again whenever a DAC powers up from that state.
+ * The DAC coefficient RAM has two buffers, A and B. Without adaptive
+ * filtering the DACs run from buffer A, which takes writes only while they
+ * are powered down; writes while they run are lost, and in practice so were
+ * writes right before a power-up, so a filter change could stay unheard
+ * for as long as a stream kept the DACs on. So adaptive filtering is on
+ * (aic32x4_component_probe): the DACs run from one buffer (the flag says
+ * which) while the host writes the other one through its own pages, and a
+ * swap request makes them change over at the next sample. (Reads then
+ * return the buffer not in use, whichever pages are read.)
+ *
+ * A change: the coefficients into the buffer not in use and the swap
+ * request; once the flag shows that buffer in use, the same into the other
+ * one. Running DACs swap within a sample. Off, or without their clocks, they
+ * swap with their first sample: checked after their power-up and then every
+ * 20 ms, the request made again should a power cycle have dropped it. Until
+ * the flag shows the swap the DACs stay muted: a speaker whose tweeter hangs
+ * off a DAC biquad high-pass must never get the full band. A register that
+ * cannot be read or written counts as a swap not made: muted. Callers hold
+ * the DAPM mutex, so the DAC power does not change meanwhile.
  */
-static bool aic32x4_dacs_off(struct snd_soc_component *component)
+static int aic32x4_dacs_running(struct snd_soc_component *component, bool *on)
 {
-	return !(snd_soc_component_read(component, AIC32X4_DACSETUP) &
-		 (BIT(7) | BIT(6)));
+	unsigned int setup, flag;
+	int ret;
+
+	ret = regmap_read(component->regmap, AIC32X4_DACSETUP, &setup);
+	if (!ret)
+		ret = regmap_read(component->regmap, AIC32X4_DACFLAG, &flag);
+	if (ret)
+		return ret;
+	*on = (setup & (BIT(7) | BIT(6))) || (flag & (BIT(7) | BIT(3)));
+
+	return 0;
 }
 
-static void aic32x4_write_biquads(struct snd_soc_component *component)
+static int aic32x4_dacs_on_b(struct snd_soc_component *component, bool *b)
 {
-	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
-	const u8 *c = aic32x4->dac_biquads;
-	int ch, i, b;
+	unsigned int v;
+	int ret = regmap_read(component->regmap, AIC32X4_DAC_ADAPTIVE, &v);
+
+	if (ret)
+		return ret;
+	*b = v & AIC32X4_DAC_ADAPTIVE_BUF_B;
+
+	return 0;
+}
+
+static int aic32x4_write_buffer(struct snd_soc_component *component,
+				bool b, const u8 *c)
+{
+	unsigned int offset = b ? AIC32X4_DAC_BUFFER_B : 0;
+	int ch, i, k, ret;
 
 	for (ch = 0; ch < 2; ch++) {
-		unsigned int base = ch ? AIC32X4_RDAC_BIQUAD_A : AIC32X4_LDAC_BIQUAD_A;
+		unsigned int base = offset + (ch ? AIC32X4_RDAC_BIQUAD_A : AIC32X4_LDAC_BIQUAD_A);
 
 		for (i = 0; i < AIC32X4_BIQUAD_COEFS; i++)
-			for (b = 0; b < 3; b++)
-				snd_soc_component_write(component, base + 4 * i + b, *c++);
+			for (k = 0; k < 3; k++) {
+				ret = regmap_write(component->regmap, base + 4 * i + k, *c++);
+				if (ret)
+					return ret;
+			}
 	}
+
+	return 0;
 }
 
-/* Both DAC widgets: whichever powers up first finds both still off */
+/*
+ * Muted while the stream says so or the filters are not known to be in:
+ * one of the two flags set, and the mute that follows from both.
+ */
+static int aic32x4_dac_mute(struct snd_soc_component *component, bool *flag, bool on)
+{
+	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
+	bool mute;
+
+	guard(mutex)(&aic32x4->dac_mute_lock);
+	*flag = on;
+	mute = aic32x4->dac_stream_muted || aic32x4->dac_filters_bad;
+
+	return regmap_update_bits(component->regmap, AIC32X4_DACMUTE,
+				  AIC32X4_MUTEON, mute ? AIC32X4_MUTEON : 0);
+}
+
+/* Whether the requested swap was made, after up to 10 ms */
+static bool aic32x4_swap_landed(struct snd_soc_component *component, bool wait)
+{
+	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
+	bool b;
+	int i;
+
+	for (i = 0; i < (wait ? 40 : 1); i++) {
+		if (i)
+			usleep_range(200, 300);
+		if (!aic32x4_dacs_on_b(component, &b) && b == aic32x4->dac_swap_to_b)
+			return true;
+	}
+
+	return false;
+}
+
+/* The swap was made: the coefficients into the buffer now unused too */
+static void aic32x4_biquads_done(struct snd_soc_component *component)
+{
+	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
+
+	/* the next change writes all of it again: only worth a note */
+	if (aic32x4_write_buffer(component, !aic32x4->dac_swap_to_b, aic32x4->dac_biquads))
+		dev_warn(component->dev, "DAC coefficient buffer not synced\n");
+	aic32x4->dac_swap_pending = false;
+	aic32x4_dac_mute(component, &aic32x4->dac_filters_bad, false);
+}
+
+static void aic32x4_check_swap(struct snd_soc_component *component)
+{
+	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
+	unsigned int v;
+	bool on;
+
+	if (!aic32x4->dac_swap_pending)
+		return;
+	if (aic32x4_swap_landed(component, false)) {
+		aic32x4_biquads_done(component);
+		return;
+	}
+	if (!aic32x4_dacs_running(component, &on) && !on)
+		return;		/* looked at again when they power up */
+	if (!regmap_read(component->regmap, AIC32X4_DAC_ADAPTIVE, &v) &&
+	    !(v & AIC32X4_DAC_ADAPTIVE_SWAP))
+		regmap_update_bits(component->regmap, AIC32X4_DAC_ADAPTIVE,
+				   AIC32X4_DAC_ADAPTIVE_SWAP, AIC32X4_DAC_ADAPTIVE_SWAP);
+	if (aic32x4->dac_swap_tries++ < 250)
+		schedule_delayed_work(&aic32x4->dac_swap_work, msecs_to_jiffies(20));
+	else
+		dev_err(component->dev, "DAC coefficients not swapped in after 5 s, DACs stay muted\n");
+}
+
+static void aic32x4_swap_work(struct work_struct *work)
+{
+	struct aic32x4_priv *aic32x4 = container_of(to_delayed_work(work),
+						    struct aic32x4_priv, dac_swap_work);
+	struct snd_soc_component *component = aic32x4->component;
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+
+	snd_soc_dapm_mutex_lock(dapm);
+	aic32x4_check_swap(component);
+	snd_soc_dapm_mutex_unlock(dapm);
+}
+
+/*
+ * Into the buffer not in use (a swap still pending is to that one too),
+ * then the swap. On a register error no swap is requested and the DACs stay
+ * muted until a write succeeds.
+ */
+static int aic32x4_write_biquads(struct snd_soc_component *component)
+{
+	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
+	bool b, on;
+	int ret;
+
+	aic32x4->dac_swap_pending = false;
+	ret = aic32x4_dac_mute(component, &aic32x4->dac_filters_bad, true);
+	if (!ret)
+		ret = aic32x4_dacs_on_b(component, &b);
+	if (!ret) {
+		aic32x4->dac_swap_to_b = !b;
+		ret = aic32x4_write_buffer(component, !b, aic32x4->dac_biquads);
+	}
+	if (!ret)
+		ret = regmap_update_bits(component->regmap, AIC32X4_DAC_ADAPTIVE,
+					 AIC32X4_DAC_ADAPTIVE_SWAP,
+					 AIC32X4_DAC_ADAPTIVE_SWAP);
+	if (ret) {
+		dev_err(component->dev, "DAC coefficients not written, DACs muted: %d\n", ret);
+		return ret;
+	}
+	aic32x4->dac_swap_pending = true;
+	aic32x4->dac_swap_tries = 0;
+	if (!aic32x4_dacs_running(component, &on) && on &&
+	    aic32x4_swap_landed(component, true))
+		aic32x4_biquads_done(component);
+	else
+		aic32x4_check_swap(component);
+
+	return 0;
+}
+
+/* Both DAC widgets: the first one up finds a swap still pending */
 static int aic32x4_dac_event(struct snd_soc_dapm_widget *w,
 			     struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
 
-	if (event == SND_SOC_DAPM_PRE_PMU && aic32x4_dacs_off(component))
-		aic32x4_write_biquads(component);
+	if (event == SND_SOC_DAPM_POST_PMU && aic32x4->dac_swap_pending) {
+		aic32x4->dac_swap_tries = 0;
+		aic32x4_check_swap(component);
+	}
 
 	return 0;
 }
@@ -127,62 +304,78 @@ static int aic32x4_biquads_get(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
+/*
+ * At once while the DACs run, else with their first sample; muted until
+ * then. After a failed write the same coefficients are written again.
+ */
 static int aic32x4_biquads_put(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
 	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
-	int changed = 0;
+	int ret = 0;
 
-	/* Serialised with DAPM, which powers the DACs and replays the RAM */
+	/* Serialised with DAPM, which powers the DACs */
 	snd_soc_dapm_mutex_lock(dapm);
-	if (memcmp(aic32x4->dac_biquads, ucontrol->value.bytes.data,
-		   AIC32X4_BIQUAD_BYTES)) {
+	if (memcmp(aic32x4->dac_biquads, ucontrol->value.bytes.data, AIC32X4_BIQUAD_BYTES) ||
+	    (aic32x4->dac_filters_bad && !aic32x4->dac_swap_pending)) {
 		memcpy(aic32x4->dac_biquads, ucontrol->value.bytes.data,
 		       AIC32X4_BIQUAD_BYTES);
-		if (aic32x4_dacs_off(component))
-			aic32x4_write_biquads(component);
-		changed = 1;
+		ret = aic32x4_write_biquads(component);
+		if (!ret)
+			ret = 1;
 	}
 	snd_soc_dapm_mutex_unlock(dapm);
 
-	return changed;
+	return ret;
 }
 
 static unsigned int aic32x4_dac_chan(struct aic32x4_priv *aic32x4)
 {
 	if (aic32x4->dac_channels == 1)
 		return AIC32X4_RDAC2LCHN | AIC32X4_LDAC2LCHN;
-	if (aic32x4->dac_mix)
+	switch (aic32x4->dac_path) {
+	case AIC32X4_DAC_PATH_MIX:
 		return AIC32X4_DAC_CHAN_MASK;
+	case AIC32X4_DAC_PATH_LEFT:
+		return AIC32X4_LDAC2LCHN | AIC32X4_RDAC2LCHN;
+	case AIC32X4_DAC_PATH_RIGHT:
+		return AIC32X4_LDAC2RCHN | AIC32X4_RDAC2RCHN;
+	}
 	if (aic32x4->swapdacs)
 		return AIC32X4_RDAC2LCHN | AIC32X4_LDAC2RCHN;
 	return AIC32X4_LDAC2LCHN | AIC32X4_RDAC2RCHN;
 }
 
-static int aic32x4_dac_mix_get(struct snd_kcontrol *kcontrol,
-			       struct snd_ctl_elem_value *ucontrol)
+static int aic32x4_dac_path_get(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
 
-	ucontrol->value.integer.value[0] = aic32x4->dac_mix;
+	ucontrol->value.enumerated.item[0] = aic32x4->dac_path;
 
 	return 0;
 }
 
-static int aic32x4_dac_mix_put(struct snd_kcontrol *kcontrol,
-			       struct snd_ctl_elem_value *ucontrol)
+/*
+ * Takes effect at once, also while the DACs run: it only picks the data
+ * each DAC channel gets, in front of its biquads, so their filters stay.
+ */
+static int aic32x4_dac_path_put(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
-	bool mix = ucontrol->value.integer.value[0];
+	unsigned int path = ucontrol->value.enumerated.item[0];
 
-	if (mix == aic32x4->dac_mix)
+	if (path > AIC32X4_DAC_PATH_RIGHT)
+		return -EINVAL;
+	if (path == aic32x4->dac_path)
 		return 0;
 
-	aic32x4->dac_mix = mix;
+	aic32x4->dac_path = path;
 	snd_soc_component_update_bits(component, AIC32X4_DACSETUP,
 				      AIC32X4_DAC_CHAN_MASK,
 				      aic32x4_dac_chan(aic32x4));
@@ -407,13 +600,22 @@ static const char * const ptm_text[] = {
 static SOC_ENUM_SINGLE_DECL(l_ptm_enum, AIC32X4_LPLAYBACK, 2, ptm_text);
 static SOC_ENUM_SINGLE_DECL(r_ptm_enum, AIC32X4_RPLAYBACK, 2, ptm_text);
 
+static const char * const dac_path_text[] = {
+	[AIC32X4_DAC_PATH_STEREO] = "Stereo",
+	[AIC32X4_DAC_PATH_MIX] = "Mono Mix",
+	[AIC32X4_DAC_PATH_LEFT] = "Left",
+	[AIC32X4_DAC_PATH_RIGHT] = "Right",
+};
+
+static SOC_ENUM_SINGLE_EXT_DECL(dac_path_enum, dac_path_text);
+
 static const struct snd_kcontrol_new aic32x4_snd_controls[] = {
 	SOC_DOUBLE_R_S_TLV("PCM Playback Volume", AIC32X4_LDACVOL,
 			   AIC32X4_RDACVOL, 0, -0x7f, 0x30, 7, 0, tlv_pcm),
 	SND_SOC_BYTES_EXT("DAC Biquad Coefficients", AIC32X4_BIQUAD_BYTES,
 			  aic32x4_biquads_get, aic32x4_biquads_put),
-	SOC_SINGLE_BOOL_EXT("DAC Mono Mix Switch", 0,
-			    aic32x4_dac_mix_get, aic32x4_dac_mix_put),
+	SOC_ENUM_EXT("DAC Data Path", dac_path_enum,
+		     aic32x4_dac_path_get, aic32x4_dac_path_put),
 	SOC_ENUM("DAC Left Playback PowerTune Switch", l_ptm_enum),
 	SOC_ENUM("DAC Right Playback PowerTune Switch", r_ptm_enum),
 	SOC_DOUBLE_R_S_TLV("HP Driver Gain Volume", AIC32X4_HPLGAIN,
@@ -550,7 +752,7 @@ static const struct snd_kcontrol_new in3l_to_rmixer_controls[] = {
 
 static const struct snd_soc_dapm_widget aic32x4_dapm_widgets[] = {
 	SND_SOC_DAPM_DAC_E("Left DAC", "Left Playback", AIC32X4_DACSETUP, 7, 0,
-			   aic32x4_dac_event, SND_SOC_DAPM_PRE_PMU),
+			   aic32x4_dac_event, SND_SOC_DAPM_POST_PMU),
 	SND_SOC_DAPM_MIXER("HPL Output Mixer", SND_SOC_NOPM, 0, 0,
 			   &hpl_output_mixer_controls[0],
 			   ARRAY_SIZE(hpl_output_mixer_controls)),
@@ -562,7 +764,7 @@ static const struct snd_soc_dapm_widget aic32x4_dapm_widgets[] = {
 	SND_SOC_DAPM_PGA("LOL Power", AIC32X4_OUTPWRCTL, 3, 0, NULL, 0),
 
 	SND_SOC_DAPM_DAC_E("Right DAC", "Right Playback", AIC32X4_DACSETUP, 6, 0,
-			   aic32x4_dac_event, SND_SOC_DAPM_PRE_PMU),
+			   aic32x4_dac_event, SND_SOC_DAPM_POST_PMU),
 	SND_SOC_DAPM_MIXER("HPR Output Mixer", SND_SOC_NOPM, 0, 0,
 			   &hpr_output_mixer_controls[0],
 			   ARRAY_SIZE(hpr_output_mixer_controls)),
@@ -982,10 +1184,14 @@ static int aic32x4_hw_params(struct snd_pcm_substream *substream,
 	snd_soc_component_update_bits(component, AIC32X4_IFACE1,
 				      AIC32X4_IFACE1_DATALEN_MASK, iface1_reg);
 
-	aic32x4->dac_channels = params_channels(params);
-	dacsetup_reg = aic32x4_dac_chan(aic32x4);
-	snd_soc_component_update_bits(component, AIC32X4_DACSETUP,
-				      AIC32X4_DAC_CHAN_MASK, dacsetup_reg);
+	/* The DAC channel routing follows the playback stream only */
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+		aic32x4->dac_channels = params_channels(params);
+		dacsetup_reg = aic32x4_dac_chan(aic32x4);
+		snd_soc_component_update_bits(component, AIC32X4_DACSETUP,
+					      AIC32X4_DAC_CHAN_MASK,
+					      dacsetup_reg);
+	}
 
 	return 0;
 }
@@ -993,11 +1199,9 @@ static int aic32x4_hw_params(struct snd_pcm_substream *substream,
 static int aic32x4_mute(struct snd_soc_dai *dai, int mute, int direction)
 {
 	struct snd_soc_component *component = dai->component;
+	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
 
-	snd_soc_component_update_bits(component, AIC32X4_DACMUTE,
-				      AIC32X4_MUTEON, mute ? AIC32X4_MUTEON : 0);
-
-	return 0;
+	return aic32x4_dac_mute(component, &aic32x4->dac_stream_muted, mute);
 }
 
 static int aic32x4_set_bias_level(struct snd_soc_component *component,
@@ -1112,6 +1316,7 @@ static void aic32x4_component_remove(struct snd_soc_component *component)
 {
 	struct aic32x4_priv *aic32x4 = snd_soc_component_get_drvdata(component);
 
+	cancel_delayed_work_sync(&aic32x4->dac_swap_work);
 	clk_bulk_put(AIC32X4_NUM_CLKS, aic32x4->clks);
 }
 
@@ -1177,6 +1382,11 @@ static int aic32x4_component_probe(struct snd_soc_component *component)
 	snd_soc_component_write(component, AIC32X4_REFPOWERUP,
 				AIC32X4_REFPOWERUP_40MS);
 	msleep(40);
+
+	/* DAC coefficient changes by buffer swap, see aic32x4_write_biquads */
+	aic32x4->component = component;
+	snd_soc_component_write(component, AIC32X4_DAC_ADAPTIVE,
+				AIC32X4_DAC_ADAPTIVE_EN);
 
 	return 0;
 }
@@ -1458,6 +1668,11 @@ int aic32x4_probe(struct device *dev, struct regmap *regmap,
 	aic32x4->dev = dev;
 	aic32x4->type = type;
 	aic32x4->dac_channels = 2;
+	aic32x4->dac_stream_muted = true;	/* the codec's reset state */
+	INIT_DELAYED_WORK(&aic32x4->dac_swap_work, aic32x4_swap_work);
+	ret = devm_mutex_init(dev, &aic32x4->dac_mute_lock);
+	if (ret)
+		return ret;
 	/* Pass-through biquads (N0 = 0x7fffff), the codec's reset values */
 	for (int i = 0; i < 2 * AIC32X4_BIQUAD_COEFS; i += 5) {
 		aic32x4->dac_biquads[3 * i] = 0x7f;

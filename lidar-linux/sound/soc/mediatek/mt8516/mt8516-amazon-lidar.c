@@ -10,6 +10,7 @@
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <sound/pcm_params.h>
@@ -43,13 +44,27 @@ enum {
 	LIDAR_OUTPUT_LINE,
 };
 
+/* What the speaker plays of a stereo stream ("Speaker Channel") */
+enum {
+	LIDAR_CHANNEL_MIX,
+	LIDAR_CHANNEL_LEFT,
+	LIDAR_CHANNEL_RIGHT,
+};
+
+static const unsigned int lidar_channel_path[] = {
+	[LIDAR_CHANNEL_MIX] = AIC32X4_DAC_PATH_MIX,
+	[LIDAR_CHANNEL_LEFT] = AIC32X4_DAC_PATH_LEFT,
+	[LIDAR_CHANNEL_RIGHT] = AIC32X4_DAC_PATH_RIGHT,
+};
+
 enum {
 	/* FE */
 	DAI_LINK_DL1_PLAYBACK,
 	DAI_LINK_MIC_CAPTURE,
 	DAI_LINK_AWB_CAPTURE,
+	DAI_LINK_LINEIN_CAPTURE,
 	/* BE */
-	DAI_LINK_SPEAKER,
+	DAI_LINK_I2S,
 	DAI_LINK_MIC,
 	DAI_LINK_DL_LOOPBACK,
 };
@@ -57,18 +72,27 @@ enum {
 struct lidar_priv {
 	struct gpio_desc *amp_gpio;
 	struct gpio_desc *mux_gpio;
+	struct mutex lock;	/* route and channel */
 	unsigned int route;
+	unsigned int channel;
 };
 
-static void lidar_amp_mute(struct snd_soc_card *card, bool mute)
+static struct snd_soc_component *lidar_dac(struct snd_soc_card *card)
 {
 	struct snd_soc_dai *dai = snd_soc_card_get_codec_dai(card, "tlv320aic32x4-hifi");
 
-	if (!dai) {
+	return dai ? dai->component : NULL;
+}
+
+static void lidar_amp_mute(struct snd_soc_card *card, bool mute)
+{
+	struct snd_soc_component *dac = lidar_dac(card);
+
+	if (!dac) {
 		dev_err(card->dev, "DAC not found, speaker amplifier stays muted\n");
 		return;
 	}
-	snd_soc_component_update_bits(dai->component, AIC32X4_GPIOCTL,
+	snd_soc_component_update_bits(dac, AIC32X4_GPIOCTL,
 				      AIC32X4_MFP5_GPIO_OUT_HIGH,
 				      mute ? AIC32X4_MFP5_GPIO_OUT_HIGH : 0);
 }
@@ -92,18 +116,25 @@ static int lidar_amp_event(struct snd_soc_dapm_widget *w,
 }
 
 /*
- * GPIO109 switches the DAC output between the speaker amplifier and the
- * 3.5 mm jack. The endpoint that is not selected is disabled, and the
- * speaker endpoint (and so the amplifier) is powered down before the switch
- * moves away from it.
+ * The output route picks the speaker or the 3.5 mm jack. GPIO109 low
+ * connects the jack (Fire OS: "aux"), high leaves it disconnected. The
+ * endpoint that is not selected is disabled, and the speaker endpoint (and
+ * so the amplifier) is powered down before the switch moves away from it.
  *
  * The speaker is a two-way system: the left DAC channel drives the woofer
  * and the right one the tweeter, through a crossover in the DAC's biquads.
- * Both channels then play the mono mix of the stream. These are the
- * coefficients Amazon's firmware loads for its speaker path: a low-pass with
- * inverted polarity for the woofer (-3.5 dB at 1 kHz) and a fourth order
- * high-pass for the tweeter (-3.4 dB at 3 kHz). Without them the tweeter
- * would get the full band, bass included. The jack gets plain stereo.
+ * Both channels then play the mono mix of the stream, or one channel of it
+ * ("Speaker Channel"). These are the coefficients Amazon's firmware loads
+ * for its speaker path: a low-pass with inverted polarity for the woofer
+ * (-3.5 dB at 1 kHz) and a fourth order high-pass for the tweeter (-3.4 dB
+ * at 3 kHz). Without them the tweeter would get the full band, bass
+ * included. The jack gets plain stereo: pass-through biquads, both channels.
+ *
+ * The codec swaps its filters at once, also while a stream keeps the DACs
+ * running, and keeps the DACs muted until it has seen the swap
+ * (tlv320aic32x4.c), so the tweeter never gets the unfiltered signal. The
+ * DAC data path (mix, one channel, stereo) sits in front of the biquads:
+ * changing it never takes the tweeter's high-pass away.
  */
 static const u8 lidar_speaker_biquads[AIC32X4_BIQUAD_BYTES] = {
 	/* left: woofer low-pass, polarity inverted, pass-through */
@@ -127,23 +158,35 @@ static void lidar_flat_biquads(u8 *c)
 	}
 }
 
-/* Set a DAC control through its kcontrol, so the codec driver keeps owning it */
-static int lidar_dac_ctl(struct snd_soc_card *card, const char *name,
-			 const u8 *bytes, long value)
+/*
+ * Set a codec control through its kcontrol, so the codec driver keeps owning
+ * it: the bytes, or the same value on every channel.
+ */
+static int lidar_codec_ctl(struct snd_soc_card *card, const char *name,
+			   const u8 *bytes, long value)
 {
 	struct snd_kcontrol *kctl = snd_soc_card_get_kcontrol(card, name);
+	struct snd_ctl_elem_info info = { };
 	struct snd_ctl_elem_value *v;
+	unsigned int i;
 	int ret;
 
 	if (!kctl)
 		return -ENOENT;
+	ret = kctl->info(kctl, &info);
+	if (ret)
+		return ret;
 	v = kzalloc_obj(*v, GFP_KERNEL);
 	if (!v)
 		return -ENOMEM;
 	if (bytes)
 		memcpy(v->value.bytes.data, bytes, AIC32X4_BIQUAD_BYTES);
+	else if (info.type == SNDRV_CTL_ELEM_TYPE_ENUMERATED)
+		for (i = 0; i < info.count; i++)
+			v->value.enumerated.item[i] = value;
 	else
-		v->value.integer.value[0] = value;
+		for (i = 0; i < info.count; i++)
+			v->value.integer.value[i] = value;
 	ret = kctl->put(kctl, v);
 	kfree(v);
 	if (ret > 0)
@@ -161,14 +204,19 @@ static int lidar_apply_route(struct snd_soc_card *card, unsigned int route)
 	int ret;
 
 	snd_soc_dapm_disable_pin(dapm, speaker ? "Line Out" : "Speaker");
+	/* The jack is either the output or the line input */
+	if (!speaker)
+		snd_soc_dapm_disable_pin(dapm, "Line In");
 	snd_soc_dapm_sync(dapm);
 
-	/* Takes effect now if the DACs are off, else at their next power-up */
+	/* Both take effect at once, see above */
 	lidar_flat_biquads(flat);
-	ret = lidar_dac_ctl(card, "DAC Biquad Coefficients",
-			    speaker ? lidar_speaker_biquads : flat, 0);
+	ret = lidar_codec_ctl(card, "DAC Biquad Coefficients",
+			      speaker ? lidar_speaker_biquads : flat, 0);
 	if (!ret)
-		ret = lidar_dac_ctl(card, "DAC Mono Mix Switch", NULL, speaker);
+		ret = lidar_codec_ctl(card, "DAC Data Path", NULL,
+				      speaker ? lidar_channel_path[priv->channel] :
+				      AIC32X4_DAC_PATH_STEREO);
 	if (ret) {
 		/* Never drive the tweeter without its high-pass */
 		dev_err(card->dev, "cannot set the DAC filters: %d\n", ret);
@@ -178,6 +226,8 @@ static int lidar_apply_route(struct snd_soc_card *card, unsigned int route)
 
 	gpiod_set_value_cansleep(priv->mux_gpio, speaker);
 	snd_soc_dapm_enable_pin(dapm, speaker ? "Speaker" : "Line Out");
+	if (speaker)
+		snd_soc_dapm_enable_pin(dapm, "Line In");
 	priv->route = route;
 
 	return snd_soc_dapm_sync(dapm);
@@ -204,12 +254,49 @@ static int lidar_output_route_put(struct snd_kcontrol *kcontrol,
 
 	if (route > LIDAR_OUTPUT_LINE)
 		return -EINVAL;
+
+	guard(mutex)(&priv->lock);
 	if (route == priv->route)
 		return 0;
-
 	ret = lidar_apply_route(card, route);
 
 	return ret ? ret : 1;
+}
+
+static int lidar_speaker_channel_get(struct snd_kcontrol *kcontrol,
+				     struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_card *card = snd_kcontrol_chip(kcontrol);
+	struct lidar_priv *priv = snd_soc_card_get_drvdata(card);
+
+	ucontrol->value.enumerated.item[0] = priv->channel;
+
+	return 0;
+}
+
+/* At once on the speaker; on the jack it waits for the speaker route */
+static int lidar_speaker_channel_put(struct snd_kcontrol *kcontrol,
+				     struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_card *card = snd_kcontrol_chip(kcontrol);
+	struct lidar_priv *priv = snd_soc_card_get_drvdata(card);
+	unsigned int channel = ucontrol->value.enumerated.item[0];
+	int ret = 0;
+
+	if (channel > LIDAR_CHANNEL_RIGHT)
+		return -EINVAL;
+
+	guard(mutex)(&priv->lock);
+	if (channel == priv->channel)
+		return 0;
+	if (priv->route == LIDAR_OUTPUT_SPEAKER)
+		ret = lidar_codec_ctl(card, "DAC Data Path", NULL,
+				      lidar_channel_path[channel]);
+	if (ret)
+		return ret;
+	priv->channel = channel;
+
+	return 1;
 }
 
 static const char * const lidar_output_route_text[] = {
@@ -220,22 +307,72 @@ static const char * const lidar_output_route_text[] = {
 static SOC_ENUM_SINGLE_EXT_DECL(lidar_output_route_enum,
 				lidar_output_route_text);
 
+static const char * const lidar_speaker_channel_text[] = {
+	[LIDAR_CHANNEL_MIX] = "Mix",
+	[LIDAR_CHANNEL_LEFT] = "Left",
+	[LIDAR_CHANNEL_RIGHT] = "Right",
+};
+
+static SOC_ENUM_SINGLE_EXT_DECL(lidar_speaker_channel_enum,
+				lidar_speaker_channel_text);
+
 static const struct snd_kcontrol_new lidar_controls[] = {
 	SOC_ENUM_EXT("Output Route", lidar_output_route_enum,
 		     lidar_output_route_get, lidar_output_route_put),
+	SOC_ENUM_EXT("Speaker Channel", lidar_speaker_channel_enum,
+		     lidar_speaker_channel_get, lidar_speaker_channel_put),
 };
+
+/*
+ * The 3.5 mm jack doubles as line input. On retail hardware Fire OS takes
+ * it in two steps: the DAC's MFP4 output turns the jack towards the ADC
+ * inputs IN1_L/IN1_R (low: towards the headphone drivers), then GPIO109
+ * low connects the jack (high: disconnected, the Speaker route's state).
+ * The same order here: MFP4 first, the jack last, and on the way back the
+ * jack is disconnected before MFP4 drops. With the Line Out route the jack
+ * is the output and the line input stays off, so a capture records silence.
+ */
+static int lidar_line_in_event(struct snd_soc_dapm_widget *w,
+			       struct snd_kcontrol *kcontrol, int event)
+{
+	struct snd_soc_card *card = snd_soc_dapm_to_card(w->dapm);
+	struct lidar_priv *priv = snd_soc_card_get_drvdata(card);
+	struct snd_soc_component *dac = lidar_dac(card);
+	bool on = SND_SOC_DAPM_EVENT_ON(event);
+
+	if (!dac)
+		return -ENODEV;
+	if (!on)
+		gpiod_set_value_cansleep(priv->mux_gpio, 1);
+	snd_soc_component_update_bits(dac, AIC32X4_MISOCTL,
+				      AIC32X4_MFP4_GPIO_OUT_HIGH,
+				      on ? AIC32X4_MFP4_GPIO_OUT_HIGH : 0);
+	if (on)
+		gpiod_set_value_cansleep(priv->mux_gpio, 0);
+
+	return 0;
+}
 
 static const struct snd_soc_dapm_widget lidar_widgets[] = {
 	SND_SOC_DAPM_SPK("Speaker", lidar_amp_event),
 	SND_SOC_DAPM_LINE("Line Out", NULL),
+	SND_SOC_DAPM_LINE("Line In", lidar_line_in_event),
 };
 
-/* As on Amazon's firmware: line-out drivers for the speaker, headphone drivers for the jack */
 static const struct snd_soc_dapm_route lidar_routes[] = {
+	/* As on Amazon's firmware: line-out drivers for the speaker, headphone drivers for the jack */
 	{"Speaker", NULL, "LOL"},
 	{"Speaker", NULL, "LOR"},
 	{"Line Out", NULL, "HPL"},
 	{"Line Out", NULL, "HPR"},
+	/*
+	 * The jack's input is single ended: IN1 against the common mode, which
+	 * the codec driver puts on the ADC's negative inputs.
+	 */
+	{"IN1_L", NULL, "Line In"},
+	{"IN1_R", NULL, "Line In"},
+	{"CM_L", NULL, "Line In"},
+	{"CM_R", NULL, "Line In"},
 };
 
 static int lidar_late_probe(struct snd_soc_card *card)
@@ -244,26 +381,57 @@ static int lidar_late_probe(struct snd_soc_card *card)
 }
 
 /*
+ * Line-in levels: IN1 into the ADC input mixers through 10 kOhm as on Fire
+ * OS, the ADC fine gain unmuted, the PGA at 12 dB (Fire OS: 6 dB) so a phone
+ * at half volume is not much quieter than Bluetooth. They stay ordinary
+ * controls. The input mixers are DAPM controls, which exist only from here
+ * on, after late_probe.
+ */
+static void lidar_fixup_controls(struct snd_soc_card *card)
+{
+	static const struct {
+		const char *name;
+		long value;
+	} line_in[] = {
+		{ "IN1_L to Left Mixer Positive Resistor", 1 },	/* 10 kOhm */
+		{ "IN1_R to Right Mixer Positive Resistor", 1 },
+		{ "Mic PGA Switch", 1 },
+		{ "PGA Level Volume", 24 },
+		{ "ADCFGA Left Mute Switch", 0 },
+		{ "ADCFGA Right Mute Switch", 0 },
+	};
+	int i, ret;
+
+	for (i = 0; i < ARRAY_SIZE(line_in); i++) {
+		ret = lidar_codec_ctl(card, line_in[i].name, NULL, line_in[i].value);
+		if (ret)
+			dev_warn(card->dev, "cannot set %s: %d\n",
+				 line_in[i].name, ret);
+	}
+}
+
+/*
  * The crossover coefficients are designed for 48 kHz; at other rates its
  * corners move (at 16 kHz the tweeter high-pass would drop to about 1 kHz),
- * so playback runs at 48 kHz only.
+ * so playback runs at 48 kHz only. Line-in capture shares the I2S bus and
+ * with it the rate.
  */
-static int lidar_playback_startup(struct snd_pcm_substream *substream)
+static int lidar_i2s_fe_startup(struct snd_pcm_substream *substream)
 {
 	return snd_pcm_hw_constraint_single(substream->runtime,
 					    SNDRV_PCM_HW_PARAM_RATE, 48000);
 }
 
-static const struct snd_soc_ops lidar_playback_ops = {
-	.startup = lidar_playback_startup,
+static const struct snd_soc_ops lidar_i2s_fe_ops = {
+	.startup = lidar_i2s_fe_startup,
 };
 
 /*
- * The DAC always gets the full rate master clock of the sample rate family,
- * 512 fs at 48 kHz.
+ * The codec always gets the full rate master clock of the sample rate
+ * family, 512 fs at 48 kHz. Playback and capture set the same clocks.
  */
-static int lidar_speaker_hw_params(struct snd_pcm_substream *substream,
-				   struct snd_pcm_hw_params *params)
+static int lidar_i2s_hw_params(struct snd_pcm_substream *substream,
+			       struct snd_pcm_hw_params *params)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
 	unsigned int mclk = params_rate(params) % 8000 ? 22579200 : 24576000;
@@ -278,8 +446,8 @@ static int lidar_speaker_hw_params(struct snd_pcm_substream *substream,
 				      SND_SOC_CLOCK_IN);
 }
 
-static const struct snd_soc_ops lidar_speaker_ops = {
-	.hw_params = lidar_speaker_hw_params,
+static const struct snd_soc_ops lidar_i2s_ops = {
+	.hw_params = lidar_i2s_hw_params,
 };
 
 /*
@@ -356,8 +524,12 @@ SND_SOC_DAILINK_DEFS(awb_capture,
 		     DAILINK_COMP_ARRAY(COMP_CPU("AWB")),
 		     DAILINK_COMP_ARRAY(COMP_DUMMY()),
 		     DAILINK_COMP_ARRAY(COMP_EMPTY()));
+SND_SOC_DAILINK_DEFS(linein_capture,
+		     DAILINK_COMP_ARRAY(COMP_CPU("VUL")),
+		     DAILINK_COMP_ARRAY(COMP_DUMMY()),
+		     DAILINK_COMP_ARRAY(COMP_EMPTY()));
 
-SND_SOC_DAILINK_DEFS(speaker,
+SND_SOC_DAILINK_DEFS(i2s,
 		     DAILINK_COMP_ARRAY(COMP_CPU("I2S")),
 		     DAILINK_COMP_ARRAY(COMP_EMPTY()),
 		     DAILINK_COMP_ARRAY(COMP_EMPTY()));
@@ -384,7 +556,7 @@ static struct snd_soc_dai_link lidar_dai_links[] = {
 		.playback_only = 1,
 		.dpcm_merged_format = 1,
 		.dpcm_merged_rate = 1,
-		.ops = &lidar_playback_ops,
+		.ops = &lidar_i2s_fe_ops,
 		SND_SOC_DAILINK_REG(playback),
 	},
 	[DAI_LINK_MIC_CAPTURE] = {
@@ -415,16 +587,30 @@ static struct snd_soc_dai_link lidar_dai_links[] = {
 		.capture_only = 1,
 		SND_SOC_DAILINK_REG(awb_capture),
 	},
+	[DAI_LINK_LINEIN_CAPTURE] = {
+		.name = "VUL_FE",
+		.stream_name = "Line In Capture",
+		.id = DAI_LINK_LINEIN_CAPTURE,
+		.trigger = {
+			SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST
+		},
+		.dynamic = 1,
+		.capture_only = 1,
+		.dpcm_merged_format = 1,
+		.dpcm_merged_rate = 1,
+		.ops = &lidar_i2s_fe_ops,
+		SND_SOC_DAILINK_REG(linein_capture),
+	},
 	/* Back End DAI links */
-	[DAI_LINK_SPEAKER] = {
+	[DAI_LINK_I2S] = {
 		.name = "I2S_BE",
-		.id = DAI_LINK_SPEAKER,
+		.id = DAI_LINK_I2S,
 		.no_pcm = 1,
-		.playback_only = 1,
 		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_NB_NF |
 			   SND_SOC_DAIFMT_CBC_CFC,
-		.ops = &lidar_speaker_ops,
-		SND_SOC_DAILINK_REG(speaker),
+		.ops = &lidar_i2s_ops,
+		SND_SOC_DAILINK_REG(i2s),
 	},
 	[DAI_LINK_MIC] = {
 		.name = "TDM_IN_BE",
@@ -455,6 +641,7 @@ static struct snd_soc_card lidar_card = {
 	.dapm_routes = lidar_routes,
 	.num_dapm_routes = ARRAY_SIZE(lidar_routes),
 	.late_probe = lidar_late_probe,
+	.fixup_controls = lidar_fixup_controls,
 };
 
 static void lidar_put_node(void *data)
@@ -466,7 +653,7 @@ static void lidar_put_codecs(void *data)
 {
 	struct snd_soc_card *card = data;
 
-	snd_soc_of_put_dai_link_codecs(&card->dai_link[DAI_LINK_SPEAKER]);
+	snd_soc_of_put_dai_link_codecs(&card->dai_link[DAI_LINK_I2S]);
 	snd_soc_of_put_dai_link_codecs(&card->dai_link[DAI_LINK_MIC]);
 }
 
@@ -514,6 +701,10 @@ static int lidar_probe(struct platform_device *pdev)
 	if (!priv)
 		return -ENOMEM;
 
+	ret = devm_mutex_init(dev, &priv->lock);
+	if (ret)
+		return ret;
+
 	priv->amp_gpio = devm_gpiod_get(dev, "amp-enable", GPIOD_OUT_LOW);
 	if (IS_ERR(priv->amp_gpio))
 		return dev_err_probe(dev, PTR_ERR(priv->amp_gpio),
@@ -538,7 +729,7 @@ static int lidar_probe(struct platform_device *pdev)
 		return ret;
 
 	ret = lidar_parse_codecs(dev, "speaker-dai-link",
-				 &card->dai_link[DAI_LINK_SPEAKER]);
+				 &card->dai_link[DAI_LINK_I2S]);
 	if (ret)
 		return ret;
 

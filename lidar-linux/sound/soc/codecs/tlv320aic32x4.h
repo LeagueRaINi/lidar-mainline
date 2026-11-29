@@ -49,6 +49,7 @@ int aic32x4_register_clocks(struct device *dev, const char *mclk_name);
 #define AIC32X4_IFACE4		AIC32X4_REG(0, 31)
 #define AIC32X4_IFACE5		AIC32X4_REG(0, 32)
 #define AIC32X4_IFACE6		AIC32X4_REG(0, 33)
+#define AIC32X4_DACFLAG		AIC32X4_REG(0, 37)	/* D7, D3: left, right DAC powered */
 #define AIC32X4_GPIOCTL		AIC32X4_REG(0, 52)
 #define AIC32X4_DOUTCTL		AIC32X4_REG(0, 53)
 #define AIC32X4_DINCTL		AIC32X4_REG(0, 54)
@@ -189,13 +190,30 @@ int aic32x4_register_clocks(struct device *dev, const char *mclk_name);
 /*
  * DAC biquads A-C (processing blocks 1, 9 and 19): 15 coefficients
  * per channel, each a 24 bit two's complement value (MSB first) in the first
- * three of four consecutive registers.
+ * three of four consecutive registers. The coefficient RAM holds two
+ * buffers: A from page 44, B with the same layout from page 62.
  */
 #define AIC32X4_LDAC_BIQUAD_A		AIC32X4_REG(44, 12)
 #define AIC32X4_RDAC_BIQUAD_A		AIC32X4_REG(45, 20)
+#define AIC32X4_DAC_BUFFER_B		AIC32X4_REG(18, 0)	/* offset of buffer B */
 #define AIC32X4_BIQUAD_COEFS		15
 #define AIC32X4_BIQUAD_BYTES		(2 * AIC32X4_BIQUAD_COEFS * 3)
-#define AIC32X4_MAX_REG			AIC32X4_REG(45, 127)
+
+/* DAC adaptive filtering */
+#define AIC32X4_DAC_ADAPTIVE		AIC32X4_REG(44, 1)
+#define AIC32X4_DAC_ADAPTIVE_EN		BIT(2)
+#define AIC32X4_DAC_ADAPTIVE_BUF_B	BIT(1)	/* read only: the DACs use buffer B */
+#define AIC32X4_DAC_ADAPTIVE_SWAP	BIT(0)	/* self-clearing */
+
+#define AIC32X4_MAX_REG			AIC32X4_REG(70, 127)
+
+/* DAC data path ("DAC Data Path" control): what the two DAC channels play */
+enum aic32x4_dac_path {
+	AIC32X4_DAC_PATH_STEREO,	/* left and right */
+	AIC32X4_DAC_PATH_MIX,		/* (L + R) / 2 on both */
+	AIC32X4_DAC_PATH_LEFT,		/* left on both */
+	AIC32X4_DAC_PATH_RIGHT,		/* right on both */
+};
 
 /* AIC32X4_DACMUTE */
 #define AIC32X4_MUTEON			0x0C
@@ -264,6 +282,7 @@ int aic32x4_register_clocks(struct device *dev, const char *mclk_name);
 #define AIC32X4_MFP2_GPIO_OUT_HIGH	0x1
 
 #define AIC32X4_MFP_GPIO_ENABLED	0x4
+#define AIC32X4_MFP4_GPIO_OUT_HIGH	0x1
 
 #define AIC32X4_MFP5_GPIO_DISABLED	0x0
 #define AIC32X4_MFP5_GPIO_INPUT		0x8

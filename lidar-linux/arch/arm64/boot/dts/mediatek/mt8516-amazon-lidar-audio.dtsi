@@ -2,8 +2,13 @@
 /*
  * Audio of the Amazon Echo Plus (2nd generation), codename "lidar".
  *
- * Playback: AFE I2S output -> TLV320AIC32x4 DAC -> analog switch (GPIO109)
- * -> speaker amplifier (enable on GPIO105) or the 3.5 mm line output.
+ * Playback: AFE I2S output -> TLV320AIC32x4 DAC -> speaker amplifier
+ * (enable on GPIO105), or the 3.5 mm jack through an analog switch
+ * (GPIO109 low connects it).
+ *
+ * Line-in: the 3.5 mm jack, turned to the codec's inputs by its MFP4 output
+ * and connected by GPIO109 -> TLV320AIC32x4 ADC -> AFE I2S input (I2S2_DI
+ * on the SPI_CK pin), clocked like the output.
  *
  * Capture: seven microphones on four TLV320ADC3101 stereo ADCs, which share
  * one TDM data line into the AFE and are clocked from the TDM bit clock. The
@@ -95,9 +100,12 @@
 		iov-supply = <&vio18>;
 		ldoin-supply = <&vcc33>;
 		/*
-		 * MFP4 and MFP5 are general purpose outputs. MFP5 mutes the
-		 * speaker amplifier when driven high: it starts high (muted)
-		 * and the machine driver releases it once the DAC is up.
+		 * MFP4 and MFP5 are general purpose outputs. MFP4 switches the
+		 * 3.5 mm jack to the ADC inputs when high: it starts low and
+		 * the machine driver raises it while line-in is captured.
+		 * MFP5 mutes the speaker amplifier when driven high: it starts
+		 * high (muted) and the machine driver releases it once the DAC
+		 * is up.
 		 */
 		aic32x4-gpio-func = <0xff 0xff 0xff 0x04 0x0d>;
 	};
@@ -107,6 +115,7 @@
 	audio_pins: audio-pins {
 		pins-i2s-tdm {
 			pinmux = <MT8516_PIN_25_EINT25__FUNC_I2S_8CH_MCK>,
+				 <MT8516_PIN_49_SPI_CK__FUNC_I2S2_DI>,
 				 <MT8516_PIN_55_I2S_DATA_IN__FUNC_I2S_8CH_DO1>,
 				 <MT8516_PIN_56_I2S_LRCK__FUNC_I2S_8CH_LRCK>,
 				 <MT8516_PIN_57_I2S_BCK__FUNC_I2S_8CH_BCK>,

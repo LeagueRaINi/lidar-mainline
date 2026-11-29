@@ -37,6 +37,7 @@ static const unsigned int mt8516_afe_backup_list[] = {
 	AUDIO_TOP_CON0,
 	AFE_CONN1,
 	AFE_CONN2,
+	AFE_CONN3,
 	AFE_CONN_24BIT,
 	AFE_DAC_CON0,
 	AFE_DAC_CON1,
@@ -44,6 +45,8 @@ static const unsigned int mt8516_afe_backup_list[] = {
 	AFE_DL1_END,
 	AFE_AWB_BASE,
 	AFE_AWB_END,
+	AFE_VUL_BASE,
+	AFE_VUL_END,
 	AFE_HDMI_IN_2CH_BASE,
 	AFE_HDMI_IN_2CH_END,
 	AFE_MEMIF_PBUF_SIZE,
@@ -165,21 +168,32 @@ static void mt8516_afe_fe_shutdown(struct snd_pcm_substream *substream,
 	mt8516_afe_disable_main_clk(afe);
 }
 
+/* The interconnect outputs feeding a capture memif carry 16 or 24 bit data. */
 static int mt8516_afe_fe_hw_params(struct snd_pcm_substream *substream,
 				   struct snd_pcm_hw_params *params,
 				   struct snd_soc_dai *dai)
 {
 	struct mtk_base_afe *afe = snd_soc_dai_get_drvdata(dai);
-	unsigned int mask = AFE_CONN_24BIT_O05 | AFE_CONN_24BIT_O06;
+	unsigned int mask;
 	int ret;
 
 	ret = mtk_afe_fe_hw_params(substream, params, dai);
 	if (ret)
 		return ret;
 
-	if (dai->id == MT8516_AFE_MEMIF_AWB)
-		regmap_update_bits(afe->regmap, AFE_CONN_24BIT, mask,
-				   params_width(params) > 16 ? mask : 0);
+	switch (dai->id) {
+	case MT8516_AFE_MEMIF_AWB:
+		mask = AFE_CONN_24BIT_O05 | AFE_CONN_24BIT_O06;
+		break;
+	case MT8516_AFE_MEMIF_VUL:
+		mask = AFE_CONN_24BIT_O09 | AFE_CONN_24BIT_O10;
+		break;
+	default:
+		return 0;
+	}
+
+	regmap_update_bits(afe->regmap, AFE_CONN_24BIT, mask,
+			   params_width(params) > 16 ? mask : 0);
 
 	return 0;
 }
@@ -194,11 +208,14 @@ static const struct snd_soc_dai_ops mt8516_afe_fe_dai_ops = {
 };
 
 /*
- * BE DAI: I2S output on the I2S_8CH pads.
+ * BE DAI: I2S on the I2S_8CH pads, the output to the codec's DAC and the
+ * input from its ADC (on the I2S2_DI pin).
  *
  * The pads are clocked by the I2S input block, which shares bit and frame
  * clock with the output block, so both blocks and both master clock dividers
- * are always set up together.
+ * are always set up together, by whichever direction starts first. The other
+ * direction joins at the same rate and sample width (DAI symmetry) and the
+ * blocks stop with the last of them.
  */
 
 static int mt8516_afe_i2s_set_mclk(struct mtk_base_afe *afe, unsigned int mclk)
@@ -277,7 +294,9 @@ static void mt8516_afe_i2s_shutdown(struct snd_pcm_substream *substream,
 	struct mtk_base_afe *afe = snd_soc_dai_get_drvdata(dai);
 	struct mt8516_afe_private *afe_priv = afe->platform_priv;
 
-	mt8516_afe_i2s_stop(afe);
+	/* This stream no longer counts as active here. */
+	if (!snd_soc_dai_active(dai))
+		mt8516_afe_i2s_stop(afe);
 	clk_disable_unprepare(afe_priv->clocks[MT8516_CLK_APLL12_DIV2]);
 	clk_disable_unprepare(afe_priv->clocks[MT8516_CLK_APLL12_DIV1]);
 	mt8516_afe_disable_main_clk(afe);
@@ -292,8 +311,9 @@ static int mt8516_afe_i2s_hw_params(struct snd_pcm_substream *substream,
 	struct mt8516_afe_i2s_data *i2s = &afe_priv->i2s;
 	unsigned int mask = AFE_CONN_24BIT_O03 | AFE_CONN_24BIT_O04;
 
+	/* the slot width, which DAI symmetry keeps equal for both directions */
 	i2s->rate = params_rate(params);
-	i2s->width = params_width(params);
+	i2s->width = params_physical_width(params);
 
 	regmap_update_bits(afe->regmap, AFE_CONN_24BIT, mask,
 			   i2s->width > 16 ? mask : 0);
@@ -315,7 +335,10 @@ static int mt8516_afe_i2s_prepare(struct snd_pcm_substream *substream,
 	if (fs < 0)
 		return fs;
 
-	/* Do not disturb the running clocks when recovering from an xrun. */
+	/*
+	 * Do not disturb the running clocks when recovering from an xrun or
+	 * when the other direction joins.
+	 */
 	if (i2s->apll != MT8516_AFE_APLL_NONE &&
 	    i2s->active_rate == i2s->rate && i2s->active_width == i2s->width)
 		return 0;
@@ -339,14 +362,19 @@ static int mt8516_afe_i2s_prepare(struct snd_pcm_substream *substream,
 	regmap_update_bits(afe->regmap, AFE_I2S_CON1,
 			   ~(u32)AFE_I2S_CON1_EN, val);
 
-	/* The update word field has to keep its reset value. */
-	val = AFE_I2S_CON2_LOW_JITTER_CLK |
+	/*
+	 * The update word field has to keep its reset value. The input swaps
+	 * left and right, as Fire OS sets it up on this board
+	 * (mediatek,l_r_swap for I2S2 in lidar.dtsi).
+	 */
+	val = AFE_I2S_CON2_L_R_SWAP | AFE_I2S_CON2_LOW_JITTER_CLK |
 	      FIELD_PREP(AFE_I2S_CON2_RATE_MASK, fs) | AFE_I2S_CON2_FORMAT_I2S;
 	if (i2s->width > 16)
 		val |= AFE_I2S_CON2_WLEN_32BIT;
 	regmap_update_bits(afe->regmap, AFE_I2S_CON2,
 			   ~(u32)(AFE_I2S_CON2_EN | AFE_I2S_CON2_UPDATE_WORD),
 			   val);
+	/* The I2S input, not the internal ADC, feeds I03/I04. */
 	regmap_set_bits(afe->regmap, AFE_ADDA_TOP_CON0,
 			AFE_ADDA_TOP_CON0_EXT_ADC);
 
@@ -669,6 +697,17 @@ static struct snd_soc_dai_driver mt8516_afe_dai_drivers[] = {
 			.formats = MT8516_AFE_FORMATS,
 		},
 		.ops = &mt8516_afe_fe_dai_ops,
+	}, {
+		.name = "VUL",
+		.id = MT8516_AFE_MEMIF_VUL,
+		.capture = {
+			.stream_name = "VUL",
+			.channels_min = 1,
+			.channels_max = 2,
+			.rates = MT8516_AFE_RATES,
+			.formats = MT8516_AFE_FORMATS,
+		},
+		.ops = &mt8516_afe_fe_dai_ops,
 	},
 	/* BE DAIs */
 	{
@@ -681,7 +720,16 @@ static struct snd_soc_dai_driver mt8516_afe_dai_drivers[] = {
 			.rates = MT8516_AFE_RATES,
 			.formats = MT8516_AFE_FORMATS,
 		},
+		.capture = {
+			.stream_name = "I2S Capture",
+			.channels_min = 1,
+			.channels_max = 2,
+			.rates = MT8516_AFE_RATES,
+			.formats = MT8516_AFE_FORMATS,
+		},
 		.ops = &mt8516_afe_i2s_ops,
+		.symmetric_rate = 1,
+		.symmetric_sample_bits = 1,
 	}, {
 		.name = "TDM_IN_IO",
 		.id = MT8516_AFE_IO_TDM_IN,
@@ -723,8 +771,18 @@ static const struct snd_kcontrol_new mt8516_afe_o06_mix[] = {
 	SOC_DAPM_SINGLE("I06 Switch", AFE_CONN2, AFE_CONN2_I06_O06_S, 1, 0),
 };
 
+static const struct snd_kcontrol_new mt8516_afe_o09_mix[] = {
+	SOC_DAPM_SINGLE("I03 Switch", AFE_CONN3, AFE_CONN3_I03_O09_S, 1, 0),
+};
+
+static const struct snd_kcontrol_new mt8516_afe_o10_mix[] = {
+	SOC_DAPM_SINGLE("I04 Switch", AFE_CONN3, AFE_CONN3_I04_O10_S, 1, 0),
+};
+
 static const struct snd_soc_dapm_widget mt8516_afe_widgets[] = {
 	/* inter-connections */
+	SND_SOC_DAPM_MIXER("I03", SND_SOC_NOPM, 0, 0, NULL, 0),
+	SND_SOC_DAPM_MIXER("I04", SND_SOC_NOPM, 0, 0, NULL, 0),
 	SND_SOC_DAPM_MIXER("I05", SND_SOC_NOPM, 0, 0, NULL, 0),
 	SND_SOC_DAPM_MIXER("I06", SND_SOC_NOPM, 0, 0, NULL, 0),
 	SND_SOC_DAPM_MIXER("I05L", SND_SOC_NOPM, 0, 0, NULL, 0),
@@ -738,6 +796,10 @@ static const struct snd_soc_dapm_widget mt8516_afe_widgets[] = {
 			   mt8516_afe_o05_mix, ARRAY_SIZE(mt8516_afe_o05_mix)),
 	SND_SOC_DAPM_MIXER("O06", SND_SOC_NOPM, 0, 0,
 			   mt8516_afe_o06_mix, ARRAY_SIZE(mt8516_afe_o06_mix)),
+	SND_SOC_DAPM_MIXER("O09", SND_SOC_NOPM, 0, 0,
+			   mt8516_afe_o09_mix, ARRAY_SIZE(mt8516_afe_o09_mix)),
+	SND_SOC_DAPM_MIXER("O10", SND_SOC_NOPM, 0, 0,
+			   mt8516_afe_o10_mix, ARRAY_SIZE(mt8516_afe_o10_mix)),
 
 	SND_SOC_DAPM_INPUT("DL Source"),
 };
@@ -762,6 +824,14 @@ static const struct snd_soc_dapm_route mt8516_afe_routes[] = {
 
 	/* uplink */
 	{"TDM_IN", NULL, "TDM IN Capture"},
+
+	/* line-in: the codec's ADC on the I2S input */
+	{"I03", NULL, "I2S Capture"},
+	{"I04", NULL, "I2S Capture"},
+	{"O09", "I03 Switch", "I03"},
+	{"O10", "I04 Switch", "I04"},
+	{"VUL", NULL, "O09"},
+	{"VUL", NULL, "O10"},
 };
 
 static const struct mtk_base_memif_data mt8516_afe_memif_data[MT8516_AFE_MEMIF_NUM] = {
@@ -821,6 +891,26 @@ static const struct mtk_base_memif_data mt8516_afe_memif_data[MT8516_AFE_MEMIF_N
 		.hd_align_mshift = 5,
 		.agent_disable_reg = -1,
 	},
+	/* As MT8167_AFE_MEMIF_VUL in Fire OS's mt8167-afe-pcm.c */
+	[MT8516_AFE_MEMIF_VUL] = {
+		.name = "VUL",
+		.id = MT8516_AFE_MEMIF_VUL,
+		.reg_ofs_base = AFE_VUL_BASE,
+		.reg_ofs_cur = AFE_VUL_CUR,
+		.reg_ofs_end = AFE_VUL_END,
+		.fs_reg = AFE_DAC_CON1,
+		.fs_shift = 16,
+		.fs_maskbit = 0xf,
+		.mono_reg = AFE_DAC_CON1,
+		.mono_shift = 27,
+		.enable_reg = AFE_DAC_CON0,
+		.enable_shift = 3,
+		.hd_reg = AFE_MEMIF_PBUF_SIZE,
+		.hd_shift = 22,
+		.hd_align_reg = AFE_MEMIF_PBUF_SIZE,
+		.hd_align_mshift = 23,
+		.agent_disable_reg = -1,
+	},
 };
 
 static const struct mtk_base_irq_data mt8516_afe_irq_data[MT8516_AFE_IRQ_NUM] = {
@@ -836,6 +926,19 @@ static const struct mtk_base_irq_data mt8516_afe_irq_data[MT8516_AFE_IRQ_NUM] = 
 		.irq_en_shift = 0,
 		.irq_clr_reg = AFE_IRQ_CLR,
 		.irq_clr_shift = 0,
+	},
+	[MT8516_AFE_IRQ2] = {
+		.id = MT8516_AFE_IRQ2,
+		.irq_cnt_reg = AFE_IRQ_CNT2,
+		.irq_cnt_shift = 0,
+		.irq_cnt_maskbit = 0x3ffff,
+		.irq_fs_reg = AFE_IRQ_MCU_CON,
+		.irq_fs_shift = 8,
+		.irq_fs_maskbit = 0xf,
+		.irq_en_reg = AFE_IRQ_MCU_CON,
+		.irq_en_shift = 1,
+		.irq_clr_reg = AFE_IRQ_CLR,
+		.irq_clr_shift = 1,
 	},
 	[MT8516_AFE_IRQ7] = {
 		.id = MT8516_AFE_IRQ7,
@@ -868,6 +971,7 @@ static const int mt8516_afe_memif_irqs[MT8516_AFE_MEMIF_NUM] = {
 	[MT8516_AFE_MEMIF_DL1] = MT8516_AFE_IRQ1,
 	[MT8516_AFE_MEMIF_AWB] = MT8516_AFE_IRQ7,
 	[MT8516_AFE_MEMIF_TDM_IN] = MT8516_AFE_IRQ10,
+	[MT8516_AFE_MEMIF_VUL] = MT8516_AFE_IRQ2,
 };
 
 static const struct regmap_config mt8516_afe_regmap_config = {
@@ -915,12 +1019,15 @@ static void mt8516_afe_init_registers(struct mtk_base_afe *afe)
 
 	/*
 	 * Default routing: DL1 to the I2S output (O03/O04) and to the AWB
-	 * loopback (O05/O06). The mixer switches reflect these bits.
+	 * loopback (O05/O06), the I2S input to VUL (O09/O10). The mixer
+	 * switches reflect these bits.
 	 */
 	regmap_set_bits(afe->regmap, AFE_CONN1, BIT(AFE_CONN1_I05_O03_S));
 	regmap_set_bits(afe->regmap, AFE_CONN2,
 			BIT(AFE_CONN2_I06_O04_S) | BIT(AFE_CONN2_I05_O05_S) |
 			BIT(AFE_CONN2_I06_O06_S));
+	regmap_set_bits(afe->regmap, AFE_CONN3,
+			BIT(AFE_CONN3_I03_O09_S) | BIT(AFE_CONN3_I04_O10_S));
 }
 
 static int mt8516_afe_suspend(struct device *dev)

@@ -104,7 +104,10 @@
 #define AFE_I2S_CON1_WLEN_32BIT		BIT(1)
 #define AFE_I2S_CON1_EN			BIT(0)
 
-/* AFE_I2S_CON2: I2S input sharing its clocks with the I2S output */
+/*
+ * AFE_I2S_CON2: I2S input sharing its clocks with the I2S output; its data
+ * comes in on the I2S2_DI pin
+ */
 #define AFE_I2S_CON2_L_R_SWAP		BIT(31)
 #define AFE_I2S_CON2_UPDATE_WORD	GENMASK(28, 24)
 #define AFE_I2S_CON2_LOW_JITTER_CLK	BIT(12)
@@ -113,19 +116,23 @@
 #define AFE_I2S_CON2_WLEN_32BIT		BIT(1)
 #define AFE_I2S_CON2_EN			BIT(0)
 
-/* AFE_CONN1/AFE_CONN2: interconnect switches, input Ixx to output Oxx */
+/* AFE_CONN1-3: interconnect switches, input Ixx to output Oxx */
 #define AFE_CONN1_I05_O03_S		21
 #define AFE_CONN2_I06_O04_S		6
 #define AFE_CONN2_I05_O05_S		19
 #define AFE_CONN2_I06_O06_S		24
+#define AFE_CONN3_I03_O09_S		0
+#define AFE_CONN3_I04_O10_S		3
 
 /* AFE_CONN_24BIT */
+#define AFE_CONN_24BIT_O10		BIT(10)
+#define AFE_CONN_24BIT_O09		BIT(9)
 #define AFE_CONN_24BIT_O06		BIT(6)
 #define AFE_CONN_24BIT_O05		BIT(5)
 #define AFE_CONN_24BIT_O04		BIT(4)
 #define AFE_CONN_24BIT_O03		BIT(3)
 
-/* AFE_ADDA_TOP_CON0 */
+/* AFE_ADDA_TOP_CON0: the I2S input, not the internal ADC, feeds I03/I04 */
 #define AFE_ADDA_TOP_CON0_EXT_ADC	BIT(0)
 
 /* AFE_CONN_TDMIN_CON */

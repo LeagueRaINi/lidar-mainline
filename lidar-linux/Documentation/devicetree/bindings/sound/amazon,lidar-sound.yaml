@@ -11,10 +11,10 @@ maintainers:
 
 description:
   Sound card of the MediaTek MT8516 based Amazon Echo Plus (2nd generation),
-  codename "lidar". A DAC on the I2S output of the SoC drives either the
-  speaker amplifier or the line output through an analog switch. The
-  microphone array is digitized by stereo ADCs, which share the data line of
-  the TDM input of the SoC.
+  codename "lidar". A codec on the I2S bus of the SoC drives the speaker
+  amplifier and, through an analog switch, the 3.5 mm jack, which it also
+  records as line input. The microphone array is digitized by
+  stereo ADCs, which share the data line of the TDM input of the SoC.
 
 properties:
   compatible:
@@ -31,13 +31,15 @@ properties:
   dac-mux-gpios:
     maxItems: 1
     description:
-      GPIO controlling the analog switch at the output of the DAC. The active
-      level routes the DAC to the speaker amplifier, the inactive level to the
-      line output.
+      GPIO controlling the analog switch at the 3.5 mm jack. The active level
+      leaves the jack disconnected; the inactive level connects it, to the
+      codec's headphone outputs or, while line-in is recorded, to its inputs.
 
   speaker-dai-link:
     type: object
-    description: Container for the codec of the playback DAI link.
+    description:
+      Container for the codec of the I2S DAI link (playback and line-in
+      capture).
 
     properties:
       codec:
@@ -46,7 +48,7 @@ properties:
         properties:
           sound-dai:
             maxItems: 1
-            description: phandle of the DAC.
+            description: phandle of the DAC (the TLV320AIC32x4 codec).
 
         required:
           - sound-dai
