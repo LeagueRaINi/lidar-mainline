@@ -92,7 +92,7 @@
 #s-music:focus-visible ~ .tabs [for=s-music], #s-bluetooth:focus-visible ~ .tabs [for=s-bluetooth],
 #s-wifi:focus-visible ~ .tabs [for=s-wifi], #s-security:focus-visible ~ .tabs [for=s-security] {
   outline: 2px solid var(--accent); outline-offset: 3px; }
-.frame { max-width: 1080px; margin: 0 auto; overflow: hidden; border-radius: 16px; background: #1a1a1a;
+.frame { max-width: 1080px; margin: 0 auto; overflow: hidden; border-radius: 16px; background: #0c0f13;
   border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
   box-shadow: 0 50px 100px -40px var(--shade), 0 0 0 6px color-mix(in srgb, var(--fg) 3%, transparent); }
 .chrome { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; background: #222326;
@@ -147,11 +147,11 @@
 .flow h3 { margin-bottom: 6px; }
 .flow p { color: var(--muted); font-size: .93rem; line-height: 1.6; }
 .voice-more { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; }
-.beam { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #1b1b1a;
+.beam { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #141920;
   border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
   box-shadow: 0 30px 60px -36px var(--shade); }
 .beam img { display: block; width: 100%; }
-.beam figcaption { margin-top: auto; padding: 12px 20px; border-top: 1px solid #2d2d2b; color: #a3abb5; font-size: .85rem; }
+.beam figcaption { margin-top: auto; padding: 12px 20px; border-top: 1px solid #272d36; color: #9aa4b2; font-size: .85rem; }
 .lp .priv { padding: 28px; border-radius: 18px; display: flex; flex-direction: column; }
 .priv h3 { display: flex; align-items: center; gap: 10px; font-size: 1.12rem; }
 .priv h3 .i { color: var(--accent-ink); }

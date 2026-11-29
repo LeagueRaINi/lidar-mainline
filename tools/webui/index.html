@@ -20,28 +20,36 @@
 })();
 </script>
 <style>
+/* The project page's design system (installer/site.css): its tokens, the cyan of the ring, eyebrows, cards with
+   a soft gradient edge and icon tiles, glowing primary buttons, the dotted glow behind a page's head. The page
+   polls every 2 s, so nothing large is blurred or animated: no backdrop-filter behind changing content, glows
+   are gradients, and only small elements move. */
 :root {
   color-scheme: light;
-  --bg: #f3f1ec; --surface: #fdfcfa; --sunk: #ece9e2; --fg: #1c1e1d; --muted: #626760; --line: #e3dfd6;
-  --track: #dbd7cd; --knob-off: #8f8e86; --btn: #ebe8e1; --btn-h: #dfdbd2; --raise: #fff;
-  --field: #fff; --field-line: #8f8d84; --code: #f7f5f0;
-  --accent: #17695b; --accent-h: #115246; --on-accent: #fff; --accent-soft: #dcebe6; --accent-ink: #12584c;
-  --ok: #2a7341; --ok-soft: #dff0e2; --bad: #ad3327; --bad-soft: #f8e4df; --bad-solid: #b83a2d;
-  --warn: #7d5200; --warn-soft: #f7ebcf; --busy: #a84f00; --busy-soft: #fbe6d1;
-  --lift: 0 1px 2px rgba(40, 36, 25, .04), 0 10px 28px -20px rgba(40, 36, 25, .25);
+  --bg: #f4f5f7; --surface: #fff; --sunk: #f1f3f6; --fg: #161a20; --muted: #5d6673; --line: #e4e7ec;
+  --track: #e3e6eb; --knob-off: #8b94a1; --btn: #eef0f3; --btn-h: #e2e5ea;
+  --field: #fff; --field-line: #858e9b; --code: #f1f3f6;
+  --accent: #0e7490; --accent-h: #0b5f76; --on-accent: #fff; --accent-soft: #dff1f5; --accent-ink: #0b6079;
+  --ok: #17794a; --ok-soft: #e2f4ea; --bad: #b42323; --bad-soft: #fbe7e5; --bad-solid: #c0392b;
+  --warn: #8a5300; --warn-soft: #fdf1d8; --busy: #a84f00; --busy-soft: #fde9d6;
+  --glow: #0891b2; --glow-2: #2563eb; --shade: rgba(16, 24, 40, .16); --glass: rgba(255, 255, 255, .72);
+  --lift: 0 1px 2px rgba(16, 24, 40, .04), 0 14px 34px -26px rgba(16, 24, 40, .3);
+  --edge: color-mix(in srgb, var(--accent) 13%, var(--line));   /* the top of a card's edge, where it catches the light */
   /* the voice view's tiles, the voice's mark, and the light ring's wake colour (a lit LED looks the same in both themes) */
-  --tile: #e6e2d9; --tile-edge: #d9d4c9; --level: #17695b; --voice: #0b8aa0; --led: #5fe3f0;
+  --tile: #e8ebef; --tile-edge: #dce0e6; --level: #0e7490; --voice: #0891b2; --led: #5fe3f0;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #121212; --surface: #1b1b1a; --sunk: #161616; --fg: #ececea; --muted: #a09f9b; --line: #2d2c2a;
-  --track: #343331; --knob-off: #6a6966; --btn: #272625; --btn-h: #32312f; --raise: #403f3c;
-  --field: #141414; --field-line: #66655f; --code: #141414;
-  --accent: #6fc3d1; --accent-h: #8ed3de; --on-accent: #062328; --accent-soft: #2a2928; --accent-ink: #86cfdb;
-  --ok: #8fcf9c; --ok-soft: #202a22; --bad: #ff9488; --bad-soft: #3a1e1a;
-  --warn: #ecc269; --warn-soft: #33290f; --busy: #f7a25a; --busy-soft: #3a2511;
-  --lift: none;
-  --tile: #232322; --tile-edge: #2c2b29; --level: #6fc3d1; --voice: #5fe3f0;
+  --bg: #0c0f13; --surface: #141920; --sunk: #10141a; --fg: #e8ebef; --muted: #9aa4b2; --line: #272d36;
+  --track: #2a313b; --knob-off: #6b7686; --btn: #222831; --btn-h: #2c333e;
+  --field: #11151a; --field-line: #6b7686; --code: #1b2129;
+  --accent: #6fc3d1; --accent-h: #8ed3de; --on-accent: #062328; --accent-soft: #15303a; --accent-ink: #86cfdb;
+  --ok: #5fd08f; --ok-soft: #15301f; --bad: #ff8a80; --bad-soft: #3b1d1b; --bad-solid: #c0392b;
+  --warn: #f2c063; --warn-soft: #33270f; --busy: #f7a25a; --busy-soft: #36230f;
+  --glow: #5fe3f0; --glow-2: #7c9cff; --shade: rgba(0, 0, 0, .55); --glass: rgba(23, 28, 35, .72);
+  --lift: 0 20px 44px -34px rgba(0, 0, 0, .8);
+  --edge: color-mix(in srgb, var(--accent) 24%, var(--line));
+  --tile: #1a2029; --tile-edge: #262d37; --level: #6fc3d1; --voice: #5fe3f0;
 }
 *, ::before, ::after { box-sizing: border-box; }
 html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -56,24 +64,33 @@ a { color: var(--accent-ink); }
   *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
-/* icons */
-.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
+/* icons; .ico makes one a tinted tile, as on the project page's feature cards */
+.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round; }
+.ico { width: 34px; height: 34px; padding: 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* the project page's small labels and gradient text */
+.eyebrow { display: block; margin-bottom: 8px; color: var(--accent-ink); font-size: .74rem; font-weight: 700;
+  letter-spacing: .13em; text-transform: uppercase; }
+.grad { width: fit-content; background: linear-gradient(100deg, var(--glow) 10%, var(--accent) 45%, var(--glow-2) 95%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* buttons */
 button, .btn { font: inherit; font-size: .9rem; font-weight: 550; color: var(--fg); background: var(--btn);
-  border: 0; border-radius: 10px; min-height: 36px; padding: 0 14px; cursor: pointer; text-decoration: none;
+  border: 0; border-radius: 9px; min-height: 36px; padding: 0 14px; cursor: pointer; text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
-  transition: background .12s, color .12s; }
+  transition: background .12s, color .12s, box-shadow .15s; }
 button:hover:not(:disabled), .btn:hover { background: var(--btn-h); }
 button:disabled { opacity: .45; cursor: default; }
 .pri { background: var(--accent); color: var(--on-accent); }
-.pri:not(:disabled) { box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
+.pri:not(:disabled) { box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--accent) 85%, transparent); }
 .pri:hover:not(:disabled) { background: var(--accent-h); }
 .ghost { background: transparent; }
 .danger { color: var(--bad); }
 .ib { width: 36px; padding: 0; flex: none; }
 .round { border-radius: 50%; }
+.round.pri:not(:disabled) { box-shadow: 0 8px 26px -8px color-mix(in srgb, var(--glow) 70%, transparent); }
 .armed, .armed:hover:not(:disabled) { width: auto; padding: 0 12px; background: var(--bad-solid); color: #fff; }
 button.link { min-height: 0; padding: 0; border-radius: 4px; background: none; color: var(--accent-ink);
   font-size: inherit; font-weight: 500; justify-content: flex-start; text-align: left; white-space: normal;
@@ -86,114 +103,138 @@ button.link:disabled { color: var(--muted); opacity: 1; }
   background: var(--knob-off); position: relative; }
 .sw:hover:not(:disabled) { background: var(--knob-off); }
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s; }
-.sw[aria-checked="true"], .sw[aria-checked="true"]:hover:not(:disabled) { background: var(--accent); }
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s; }
+.sw[aria-checked="true"], .sw[aria-checked="true"]:hover:not(:disabled) { background: var(--accent);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--glow) 90%, transparent); }
 .sw[aria-checked="true"]::after { transform: translateX(18px); }
 
 /* fields */
 input[type=text], input[type=password], input[type=search], input[type=number], select {
   font: inherit; color: inherit; background: var(--field); border: 1px solid var(--field-line); border-radius: 10px;
-  min-height: 36px; padding: 0 10px; min-width: 0; max-width: 100%; }
+  min-height: 36px; padding: 0 11px; min-width: 0; max-width: 100%; transition: border-color .12s, box-shadow .12s; }
+:is(input[type=text], input[type=password], input[type=search], input[type=number], select):focus-visible {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
 input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-/* --a to --b is the filled part of the track: from the start, or from the middle for a tone control */
+/* --a to --b is the filled part of the track: from the start, or from the middle for a tone control; it runs
+   from the accent into the ring's cyan, as the project page's progress bars */
 input[type=range] { -webkit-appearance: none; appearance: none; height: 28px; margin: 0; background: transparent;
   cursor: pointer; min-width: 0; --a: 0%; --b: 0%;
-  --fill: linear-gradient(to right, var(--track) var(--a), var(--accent) var(--a), var(--accent) var(--b), var(--track) var(--b)); }
+  --fill: linear-gradient(to right, var(--track) var(--a), var(--accent) var(--a), var(--glow) var(--b), var(--track) var(--b)); }
 input[type=range]:disabled { opacity: .45; cursor: default; }
 input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--fill); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px;
-  border-radius: 50%; background: #fff; border: 1px solid rgba(0, 0, 0, .2); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+  border-radius: 50%; background: #fff; border: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .3), 0 0 0 5px color-mix(in srgb, var(--glow) 14%, transparent); }
 input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--fill); }
-input[type=range]::-moz-range-thumb { width: 19px; height: 19px; border-radius: 50%; background: #fff;
-  border: 1px solid rgba(0, 0, 0, .2); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
-progress { -webkit-appearance: none; appearance: none; width: 6rem; height: 6px; border: 0; border-radius: 3px;
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .3), 0 0 0 5px color-mix(in srgb, var(--glow) 14%, transparent); }
+progress { -webkit-appearance: none; appearance: none; width: 6rem; height: 6px; border: 0; border-radius: 99px;
   background: var(--track); overflow: hidden; flex: none; }
 progress::-webkit-progress-bar { background: var(--track); }
-progress::-webkit-progress-value { background: var(--accent); }
-progress::-moz-progress-bar { background: var(--accent); }
+progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--glow)); }
+progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), var(--glow)); }
 
 /* shell: a side bar with every category on wide screens; on phones a top bar, four shortcuts at the
    bottom and the same menu as a drawer */
 body { display: grid; grid-template-columns: 244px minmax(0, 1fr); min-height: 100vh; }
-/* a faint glow of the accent at the top, as on the project page */
-body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 420px; z-index: -1; pointer-events: none;
-  background: radial-gradient(720px 300px at 72% -80px, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%); }
+/* the project page's backdrop behind the head of every view: two soft glows and a dotted grid fading out; it
+   scrolls away with the page and sits behind the heading, not behind the cards that change */
+body::before, body::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 380px; z-index: -1;
+  pointer-events: none; }
+body::before { background: radial-gradient(560px 300px at 72% -40px, color-mix(in srgb, var(--glow) 15%, transparent), transparent 72%),
+  radial-gradient(640px 360px at 18% -120px, color-mix(in srgb, var(--glow-2) 11%, transparent), transparent 68%); }
+body::after { background-image: radial-gradient(color-mix(in srgb, var(--fg) 15%, transparent) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 62% 90% at 62% 0, #000 10%, transparent 72%);
+  mask-image: radial-gradient(ellipse 62% 90% at 62% 0, #000 10%, transparent 72%); }
+:root:not([data-theme="dark"]) body::after { opacity: .7; }
 #side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
-  padding: 20px 12px 14px; background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; }
-.brand { display: flex; align-items: center; gap: 12px; padding: 2px 10px 8px; }
-.brand .logo { width: 32px; height: 32px; flex: none; overflow: visible; }
-/* the logo is the volume, drawn as the project's mark: an arc of light on a ring */
-.logo circle { fill: none; stroke: var(--track); stroke-width: 3; }
-.logo .arc { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .25s, stroke .25s;
-  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--accent) 75%, transparent)); }
+  padding: 20px 12px 14px; background: var(--glass); border-right: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 2px 10px 10px; }
+.brand .logo { width: 34px; height: 34px; flex: none; overflow: visible; }
+/* the logo is the volume, drawn as the project's mark: an arc of light with its glow on a ring */
+.logo circle { fill: none; stroke: var(--track); stroke-width: 3.2; }
+.logo .arc { stroke: var(--glow); stroke-linecap: round; transition: stroke-dasharray .25s, stroke .25s;
+  filter: drop-shadow(0 0 3px var(--glow)); }
 .logo.muted .arc { stroke: var(--muted); filter: none; }
 .logo.off .arc, .logo.zero .arc { opacity: 0; }
 /* while the page has not reached the device: a short arc circles, as the project's logo does */
-.brand:has(#conn:not([data-state="ok"])) .logo .arc { opacity: 1; stroke: var(--accent); stroke-dasharray: 22 100;
+.brand:has(#conn:not([data-state="ok"])) .logo .arc { opacity: 1; stroke: var(--glow); stroke-dasharray: 22 100;
   transform-box: view-box; transform-origin: 50% 50%; animation: logo-wait 1.6s linear infinite; }
 @keyframes logo-wait { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
 .brand > div { min-width: 0; }
-h1 { font-size: .95rem; font-weight: 650; line-height: 1.3; }
-#conn { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; }
+h1 { font-size: .98rem; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+#conn { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .8rem; }
 #conn::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--knob-off); }
-#conn[data-state="ok"]::before { background: var(--ok); }
-#conn[data-state="bad"]::before { background: var(--bad); }
-#nav { display: grid; gap: 1px; }
-.ng { padding: 16px 10px 5px; font-size: .7rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase;
+#conn[data-state="ok"]::before { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+#conn[data-state="bad"]::before { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+#nav { display: grid; gap: 2px; }
+.ng { padding: 18px 10px 6px; font-size: .68rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase;
   color: var(--muted); }
 nav a, #menu-open { display: flex; align-items: center; gap: 11px; min-height: 0; padding: 8px 10px; border-radius: 10px;
-  background: none; color: var(--muted); font-weight: 550; font-size: .93rem; text-decoration: none; }
+  background: none; color: var(--muted); font-weight: 550; font-size: .93rem; text-decoration: none;
+  transition: background .12s, color .12s; }
 nav a:hover { background: var(--btn); color: var(--fg); }
-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
+nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent); }
 .nav-head, #tabs, #scrim { display: none; }
 .side-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: auto; padding-top: 16px; }
 #theme { flex: 1 1 100%; justify-content: flex-start; gap: 11px; padding: 0 10px; color: var(--muted); }
-.langsw button { min-height: 28px; padding: 0 9px; font-size: .8rem; }
+#theme:hover:not(:disabled) { color: var(--fg); }
+.langsw button { min-height: 28px; padding: 0 9px; font-size: .78rem; }
 .side-foot .langsw { margin-left: 4px; }
 #logout { margin-left: auto; }
-main { width: 100%; max-width: 1120px; margin: 0 auto; padding: 30px 36px 64px; }
+main { width: 100%; max-width: 1140px; margin: 0 auto; padding: 34px 36px 72px; }
+/* the head of a view, as a section of the project page: eyebrow, a large tight heading, one line under it */
 .vh { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  margin-bottom: 22px; }
-h2 { font-size: 1.6rem; font-weight: 720; letter-spacing: -.025em; line-height: 1.2; }
-.lead { margin-top: 4px; color: var(--muted); max-width: 62ch; }
+  margin-bottom: 26px; }
+h2 { font-size: clamp(1.75rem, 2.5vw, 2.2rem); font-weight: 750; letter-spacing: -.03em; line-height: 1.12; }
+.lead { margin-top: 8px; color: var(--muted); font-size: 1.02rem; max-width: 62ch; }
 #banner, .callout { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 16px;
   padding: 10px 16px; border-radius: 12px; font-weight: 500; }
-#banner { background: var(--bad-soft); color: var(--bad); }
-.callout { background: var(--warn-soft); color: var(--warn); justify-content: space-between; }
-.callout.info { background: var(--sunk); color: var(--muted); }
+#banner { background: var(--bad-soft); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 28%, transparent); }
+.callout { background: var(--warn-soft); color: var(--warn); justify-content: space-between;
+  border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
+.callout.info { background: var(--sunk); color: var(--muted); border-color: var(--line); }
 /* background work keeps the CPU busy: orange, as the light ring circles meanwhile */
-#busy { justify-content: flex-start; flex-wrap: nowrap; background: var(--busy-soft); color: var(--busy); }
+#busy { justify-content: flex-start; flex-wrap: nowrap; background: var(--busy-soft); color: var(--busy);
+  border-color: color-mix(in srgb, var(--busy) 30%, transparent); }
 .spin { width: 14px; height: 14px; flex: none; border: 2px solid var(--busy); border-top-color: transparent;
   border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { background: var(--busy); border-top-color: var(--busy); } }
 #cpu-tts { margin: 2px 0 0; }
-#pending { position: sticky; top: 12px; z-index: 4; box-shadow: var(--lift); }
+#pending { position: sticky; top: 12px; z-index: 4; box-shadow: var(--lift), 0 10px 30px -14px var(--shade); }
 #pending button { background: rgba(127, 127, 127, .16); color: inherit; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; max-width: min(90vw, 480px);
-  padding: 10px 16px; border-radius: 10px; background: var(--bad-solid); color: #fff; font-weight: 500;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+  padding: 11px 18px; border-radius: 12px; background: var(--bad-solid); color: #fff; font-weight: 500;
+  box-shadow: 0 16px 40px -14px rgba(0, 0, 0, .5); }
 #toast.ok { background: var(--fg); color: var(--bg); }
-dialog { width: min(92vw, 430px); padding: 22px; border: 1px solid var(--line); border-radius: 16px;
-  background: var(--surface); color: var(--fg); box-shadow: 0 16px 48px rgba(0, 0, 0, .3); }
-dialog::backdrop { background: rgba(0, 0, 0, .45); }
-dialog h3 { font-size: 1.1rem; margin-bottom: 8px; }
+/* the installer's dialog; its backdrop only darkens: a blur would be redone at every poll behind it */
+dialog { width: min(92vw, 440px); padding: 24px; border: 1px solid var(--line); border-radius: 20px;
+  background: var(--surface); color: var(--fg); box-shadow: 0 40px 90px -20px rgba(0, 0, 0, .6); }
+dialog::backdrop { background: rgba(5, 8, 12, .6); }
+dialog h3 { font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; margin-bottom: 8px; }
 dialog p { color: var(--muted); white-space: pre-line; }
-dialog .bar { justify-content: flex-end; margin: 20px 0 0; }
+dialog .bar { justify-content: flex-end; margin: 22px 0 0; }
 
-/* cards and grids */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; min-width: 0;
-  box-shadow: var(--lift);
-  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3%, var(--surface)), var(--surface) 140px); }
-h3 { font-size: 1rem; font-weight: 650; }
-.card > h3 { margin-bottom: 12px; }
-.card > h3 + .muted, .ch:not(.sub) + .muted { margin: -6px 0 10px; }
+/* cards: a faint tint of the accent at the top and an edge that catches the light there, as the project page's */
+.card { min-width: 0; padding: 20px 22px; border: 1px solid transparent; border-radius: 18px; box-shadow: var(--lift);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface) 150px) padding-box,
+    linear-gradient(180deg, var(--edge), var(--line) 90px) border-box; }
+h3 { font-size: 1.02rem; font-weight: 650; letter-spacing: -.005em; }
+.card > h3 { margin-bottom: 14px; }
+/* a card's title with its icon tile */
+.ct { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ct > span { min-width: 0; }
+.card > h3 + .muted, .ch:not(.sub) + .muted { margin: -4px 0 12px; }
 .ch { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
-  margin-bottom: 12px; }
-h4 { font-size: .72rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.ch.sub { margin: 20px 0 2px; }
+  margin-bottom: 14px; }
+h4 { font-size: .7rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); }
+.ch.sub { margin: 22px 0 2px; }
 .ch.flat { margin: 0; flex-wrap: nowrap; }
-.grid, .col, .cols, .music { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.grid, .col, .cols, .music { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .cols, .music { align-items: start; }
 @media (min-width: 640px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -212,26 +253,41 @@ h4 { font-size: .72rem; font-weight: 650; letter-spacing: .08em; text-transform:
 }
 
 /* key/value rows, meters, pills */
-.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 16px; }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
 .kv dt { color: var(--muted); }
 .kv dd { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #vc-listen .kv { grid-template-columns: minmax(0, auto) minmax(40%, 1fr); }
-#rails { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 7px 40px; }
+#rails { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 40px; }
 #rails div { display: flex; justify-content: space-between; gap: 16px; }
-.meter { height: 6px; margin: 8px 0 14px; border-radius: 3px; background: var(--track); overflow: hidden; }
-.meter > div { height: 100%; width: 0; border-radius: 3px; background: var(--accent); transition: width .3s; }
-.big { font-size: 1.9rem; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.meter { height: 6px; margin: 10px 0 16px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.meter > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--glow));
+  transition: width .3s; }
+.big { font-size: 2.1rem; font-weight: 740; line-height: 1.15; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .note { margin-top: 12px; color: var(--muted); font-size: .85rem; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; overflow-wrap: anywhere; }
-.pill { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: .78rem; font-weight: 550;
-  background: var(--btn); color: var(--muted); white-space: nowrap; }
+/* pills; one that tells a state carries the installer's dot, a live one pings as the project page's badge */
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; font-size: .78rem;
+  font-weight: 600; background: var(--btn); color: var(--muted); white-space: nowrap; }
+.pill.on, .pill.warn, .pill.live { padding-left: 8px; }
+.pill.on::before, .pill.warn::before, .pill.live::before { content: ""; width: 6px; height: 6px; flex: none;
+  border-radius: 50%; background: currentColor; opacity: .8; }
 .pill.on { background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--bad-soft); color: var(--bad); }
+.pill.live { background: color-mix(in srgb, var(--voice) 16%, transparent); color: var(--accent-ink); }
+.pill.live::before { background: var(--voice); opacity: 1; animation: ping 1.6s ease-out infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--voice) 70%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 
 /* overview: the speaker, then what is connected, then the sensors */
-.hero { display: flex; align-items: center; gap: 30px; }
+.hero { display: flex; align-items: center; gap: 32px; }
 .hero-main { flex: 1; min-width: 0; }
+/* the featured card: the Echo from above with the diffused glow of its ring behind it, as in the project
+   page's hero, and an edge a little brighter */
+.card.hero { padding: 22px 26px; box-shadow: var(--lift), 0 30px 70px -46px color-mix(in srgb, var(--glow) 70%, transparent);
+  background: radial-gradient(200px 170px at 112px 50%, color-mix(in srgb, var(--glow) 22%, transparent), transparent 72%) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--surface)), var(--surface) 160px) padding-box,
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, var(--line)), var(--line) 45%) border-box; }
 .ringsvg { display: block; width: 172px; flex: none; overflow: visible; }
 /* the Echo from above (echoTop): its LEDs, each a 30-degree arc of the ring, blurred into one band as by the
    diffuser, with a wider glow behind */
@@ -240,26 +296,32 @@ h4 { font-size: .72rem; font-weight: 650; letter-spacing: .08em; text-transform:
 .ringsvg .echo use { transition: stroke .25s, opacity .25s; }
 .volrow { display: flex; align-items: center; gap: 12px; }
 .volrow input { flex: 1; }
-.vol-pct { min-width: 3.1rem; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.vol-pct { min-width: 3.1rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mute[aria-pressed="true"], .mute[aria-pressed="true"]:hover:not(:disabled) { background: var(--bad-soft); color: var(--bad); }
 .vol-info { margin: 2px 0 0 48px; }
 .np { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .tile { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line);
-  border-radius: 14px; background: var(--surface); color: inherit; text-decoration: none; min-width: 0;
-  transition: border-color .12s; }
-a.tile:hover { border-color: var(--accent); }
-.tile .i { width: 22px; height: 22px; color: var(--muted); }
-.tile.on .i { color: var(--accent-ink); }
-.tile.warn .i { color: var(--bad); }
+  border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3%, var(--surface)), var(--surface));
+  color: inherit; text-decoration: none; min-width: 0; box-shadow: var(--lift); transition: border-color .15s, transform .15s; }
+a.tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); transform: translateY(-1px); }
+.tile .i { width: 38px; height: 38px; padding: 9px; border-radius: 11px; background: var(--btn); color: var(--muted); }
+.tile.on .i { background: var(--accent-soft); color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+.tile.warn .i { background: var(--bad-soft); color: var(--bad); }
 .tile small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.3; }
-.tile b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile b { display: block; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile > span { min-width: 0; }
 @media (max-width: 560px) {
   .hero { flex-direction: column; align-items: stretch; gap: 18px; }
+  .card.hero { padding: 18px 16px;
+    background: radial-gradient(170px 150px at 50% 88px, color-mix(in srgb, var(--glow) 22%, transparent), transparent 72%) padding-box,
+      linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--surface)), var(--surface) 160px) padding-box,
+      linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, var(--line)), var(--line) 45%) border-box; }
   .hero .ringsvg { width: 140px; margin: 0 auto; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .tile { padding: 10px 12px; gap: 10px; }
+  .tile .i { width: 34px; height: 34px; padding: 8px; }
 }
 
 /* temperatures */
@@ -271,32 +333,32 @@ a.tile:hover { border-color: var(--accent); }
 .temp .val { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* lists */
-.rows li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.rows li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .rows li:first-child { border-top: 0; }
 .rows li.empty { color: var(--muted); }
-.rows li.grp { padding: 16px 0 2px; border: 0; font-size: .72rem; font-weight: 650; letter-spacing: .08em;
+.rows li.grp { padding: 16px 0 2px; border: 0; font-size: .7rem; font-weight: 700; letter-spacing: .13em;
   text-transform: uppercase; color: var(--muted); }
 .rows li.grp + li { border-top: 0; }
 .rows li.grp:first-child { padding-top: 0; }
 .rows:empty { display: none; }
 .note + .rows { margin-top: 10px; border-top: 1px solid var(--line); }
-.stack { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stack { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wrap .name { white-space: normal; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; color: var(--muted); font-size: .85rem; }
 .num { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .err { color: var(--bad); }
 .current .name { color: var(--accent-ink); }
 .bars { width: 20px; height: 16px; flex: none; fill: var(--track); }
-.bars .on { fill: var(--fg); }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 4px; }
+.bars .on { fill: var(--accent); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 4px; }
 .bar label { display: inline-flex; align-items: center; gap: 6px; }
 .grow { flex: 1 1 9rem; }
 
 /* a setting or a service: what it is on the left, its control on the right; what the device said
    to the last change shows next to the name, so the control never moves */
 .rows li.set { flex-wrap: wrap; gap: 8px 16px; }
-.set .stack { flex: 1 1 230px; gap: 2px; }
+.set .stack { flex: 1 1 230px; gap: 3px; }
 .set .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; white-space: normal; overflow: visible; }
 .set .meta { display: block; }
 .st { font-size: .8rem; font-weight: 500; color: var(--muted); }
@@ -311,7 +373,7 @@ a.tile:hover { border-color: var(--accent); }
 /* a range gets the full width under its name; the way back to the default stays beside the name */
 .set.line .ctl { flex: 1 1 100%; }
 .sl input { flex: 1; }
-.sl output { min-width: 3.9rem; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sl output { min-width: 3.9rem; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .txt { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 .txt input, .txt select { width: 210px; }
 .txt input.cc { width: 4.2rem; text-transform: uppercase; text-align: center; }
@@ -322,49 +384,57 @@ a.tile:hover { border-color: var(--accent); }
   .set.wide .txt input:not(.cc), .set.wide .txt select { flex: 1 1 8rem; width: auto; }
 }
 
-/* one of a few: settings with up to four values, and the tabs of Debug */
-.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--btn); max-width: 100%; }
-.seg button { min-height: 30px; padding: 0 12px; background: transparent; color: var(--muted); border-radius: 9px; }
-.seg button[aria-selected="true"], .seg button[aria-checked="true"] { background: var(--raise); color: var(--fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
+/* one of a few: settings with up to four values, the tabs of Debug and the language, as the project
+   page's language switch */
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--btn); max-width: 100%; }
+.seg button { min-height: 30px; padding: 0 12px; background: transparent; color: var(--muted); border-radius: 8px; }
+.seg button:hover:not(:disabled) { background: transparent; color: var(--fg); }
+.seg button[aria-selected="true"], .seg button[aria-checked="true"] { background: var(--surface); color: var(--fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent); }
 
 /* music */
 .now { display: flex; align-items: center; gap: 14px; }
-.art { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 14px;
-  background: var(--accent-soft); color: var(--accent-ink); }
+.art { width: 58px; height: 58px; flex: none; display: grid; place-items: center; border-radius: 16px; color: var(--accent-ink);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--glow) 30%, var(--accent-soft)), var(--accent-soft) 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 12px 26px -16px var(--glow); }
 .art .i { width: 26px; height: 26px; }
 #p-title { font-size: 1.08rem; font-weight: 650; }
-#p-bar { margin-top: 14px; padding: 9px 0; cursor: pointer; border-radius: 6px; }
+#p-bar { margin-top: 16px; padding: 9px 0; cursor: pointer; border-radius: 6px; }
 #p-bar.idle { cursor: default; }
-.trk { height: 6px; border-radius: 3px; background: var(--track); }
-#p-fill { position: relative; height: 100%; width: 0; border-radius: 3px; background: var(--accent); }
+.trk { height: 6px; border-radius: 99px; background: var(--track); }
+#p-fill { position: relative; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--glow)); }
 #p-fill::after { content: ""; position: absolute; right: -7px; top: -4px; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--accent); }
+  background: var(--glow); box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow) 20%, transparent); }
 .idle #p-fill::after { display: none; }
 .times { display: flex; justify-content: space-between; color: var(--muted); font-size: .82rem;
   font-variant-numeric: tabular-nums; }
-.p-ctl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 6px 0 14px; }
-.p-ctl > div { display: flex; align-items: center; gap: 10px; }
+.p-ctl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 8px 0 16px; }
+.p-ctl > div { display: flex; align-items: center; gap: 12px; }
 .p-ctl > :last-child { justify-self: end; }
-#p-toggle { width: 52px; min-height: 52px; }
+#p-toggle { width: 54px; min-height: 54px; }
 #p-toggle .i { width: 24px; height: 24px; }
-#player .volrow { padding-top: 14px; border-top: 1px solid var(--line); }
+#player .volrow { padding-top: 16px; border-top: 1px solid var(--line); }
 #drop { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px;
-  padding: 18px; text-align: center; border: 1.5px dashed var(--field-line); border-radius: 14px;
-  color: var(--muted); cursor: pointer; transition: border-color .12s, background .12s; }
-#drop b { color: var(--accent-ink); font-weight: 550; }
+  padding: 20px; text-align: center; border: 1.5px dashed color-mix(in srgb, var(--accent) 35%, var(--field-line));
+  border-radius: 14px; color: var(--muted); cursor: pointer; transition: border-color .12s, background .12s;
+  background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+#drop .i { color: var(--accent-ink); }
+#drop b { color: var(--accent-ink); font-weight: 600; }
 #drop.over, #drop:hover { border-color: var(--accent); background: var(--accent-soft); }
 #drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 #drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 #uploads:empty { display: none; }
 #songs-empty, .blank { padding: 22px 0 8px; text-align: center; color: var(--muted); }
-.blank .i { display: block; width: 30px; height: 30px; margin: 0 auto 8px; }
+.blank .i { display: block; width: 44px; height: 44px; margin: 0 auto 10px; padding: 11px; border-radius: 13px;
+  background: var(--btn); }
 
 /* Wi-Fi, Bluetooth, smart home */
-.sum { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.sum { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border-radius: 14px;
+  background: var(--sunk); border: 1px solid var(--line); }
 .sum .bars { width: 26px; height: 21px; }
 #wifi-ssid { font-size: 1.08rem; font-weight: 650; overflow-wrap: anywhere; }
-#wifi-form { display: grid; gap: 8px; margin: 12px 0 4px; padding: 14px; border-radius: 12px; background: var(--sunk); }
+#wifi-form { display: grid; gap: 8px; margin: 12px 0 4px; padding: 14px; border-radius: 14px; background: var(--sunk);
+  border: 1px solid var(--line); }
 #wifi-form div { display: flex; gap: 8px; }
 .kv + .rows, .rows + .kv { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--line); }
 .rows + .kv { padding-top: 14px; }
@@ -374,9 +444,13 @@ a.tile:hover { border-color: var(--accent); }
 .keyrow input { flex: 1 1 100%; }
 .sayrow { display: flex; gap: 8px; margin-bottom: 4px; }
 .sayrow input { flex: 1; }
-.left { font-weight: 650; font-variant-numeric: tabular-nums; }
-/* the twelve directions the microphones listen in, as tiles around the Echo */
-.beams { display: block; width: min(100%, 340px); margin: 2px auto 6px; overflow: visible; }
+.left { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-ink); }
+/* the twelve directions the microphones listen in, as tiles around the Echo, with the ring's glow behind; redrawn
+   at every frame while Voice shows, so on a layer of its own: the card under it is not painted again */
+.beams { display: block; width: min(100%, 340px); margin: 2px auto 6px; overflow: visible; will-change: transform; }
+#vc-listen { background: radial-gradient(240px 220px at 50% 220px, color-mix(in srgb, var(--glow) 13%, transparent), transparent 72%) padding-box,
+  linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface) 150px) padding-box,
+  linear-gradient(180deg, var(--edge), var(--line) 90px) border-box; }
 .bt-bg { fill: var(--tile); stroke: var(--tile-edge); stroke-width: .6; }
 .bt-lv { fill: var(--level); }
 :root[data-theme="dark"] .bt-lv { filter: url(#beam-soft); }
@@ -385,11 +459,10 @@ a.tile:hover { border-color: var(--accent); }
 .bt-voice { fill: var(--voice); }
 .bt-wedge { fill: url(#beam-wedge); }
 .beams .echo .leds { stroke: var(--led); }
-.pill.live { background: color-mix(in srgb, var(--voice) 16%, transparent); color: var(--accent-ink); }
 .said { min-height: 1.5em; margin: 0 0 10px; text-align: center; color: var(--muted); font-size: .9rem; font-style: italic;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#vc-engines { display: grid; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--sunk);
-  color: var(--muted); font-size: .85rem; }
+#vc-engines { display: grid; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--sunk);
+  border: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
 #vc-engines .meter { margin: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: .8rem; }
@@ -397,8 +470,8 @@ a.tile:hover { border-color: var(--accent); }
 .legend svg { width: 16px; height: 12px; flex: none; overflow: visible; }
 
 /* debug and files */
-pre.text { margin: 0; max-height: max(320px, calc(100vh - 270px)); overflow: auto; padding: 12px 14px;
-  background: var(--code); border: 1px solid var(--line); border-radius: 10px; white-space: pre-wrap;
+pre.text { margin: 0; max-height: max(320px, calc(100vh - 290px)); overflow: auto; padding: 12px 14px;
+  background: var(--code); border: 1px solid var(--line); border-radius: 12px; white-space: pre-wrap;
   overflow-wrap: anywhere; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .tools label { display: inline-flex; align-items: center; gap: 6px; }
@@ -411,42 +484,64 @@ pre.text { margin: 0; max-height: max(320px, calc(100vh - 270px)); overflow: aut
 
 /* German runs longer: long compounds break at syllables instead of overflowing; data stays whole */
 :root[lang="de"] body { -webkit-hyphens: auto; hyphens: auto; }
-:root[lang="de"] :is(.mono, pre, input, dt, dd, .num, .pill, #wifi-ssid, .rows li:not(.set) .name, .tile b) { -webkit-hyphens: manual; hyphens: manual; }
+:root[lang="de"] :is(.mono, pre, input, dt, dd, .num, .pill, button, .btn, #wifi-ssid, .rows li:not(.set) .name, .tile b) {
+  -webkit-hyphens: manual; hyphens: manual; }
 
-/* login: nothing but the form */
+/* login: nothing but the form, under the project's mark */
 body.login { display: block; }
 body.login #side, body.login main, body.login #tabs { display: none; }
-#login { max-width: 380px; margin: 14vh auto 0; padding: 0 16px; }
-#login form { display: grid; gap: 12px; }
-#login .ch { margin: 0; }
+#login { max-width: 400px; margin: 12vh auto 0; padding: 0 16px; }
+#login .card { padding: 28px; box-shadow: var(--lift), 0 30px 70px -46px color-mix(in srgb, var(--glow) 70%, transparent); }
+#login form { display: grid; gap: 14px; }
+#login .ch { margin: 0; flex-wrap: nowrap; }
 #login .callout { margin: 0; }
-#auth-box { margin-top: 12px; }
+#login .pri { min-height: 42px; border-radius: 11px; }
+/* the project's logo: an arc of light circling a ring, a bright head with a fading tail; still with reduced motion */
+.mark { width: 40px; height: 40px; flex: none; fill: none; stroke-width: 3.2; overflow: visible; }
+.mark circle { stroke: var(--track); }
+.mark .arc { stroke: var(--glow); stroke-linecap: round; }
+.mark .t1 { opacity: .18; }
+.mark .t2 { opacity: .45; }
+.mark .head { filter: drop-shadow(0 0 3px var(--glow)); }
+.mark .spin { transform-box: view-box; transform-origin: 50% 50%; animation: mark-spin 6s linear infinite; }
+@keyframes mark-spin { from { transform: rotate(-100deg); } to { transform: rotate(260deg); } }
+@media (prefers-reduced-motion: reduce) { .mark .spin { transform: rotate(-100deg); } }
+.login-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+#auth-box { margin-top: 14px; }
 
 /* first-run setup */
 body.setup nav, body.setup #pending { display: none; }
-#view-setup { max-width: 680px; margin: 0 auto; }
-#wz-dots { display: flex; gap: 6px; margin-bottom: 16px; }
-#wz-dots li { flex: 1; height: 6px; border-radius: 3px; background: var(--track); }
-#wz-dots li.past { background: var(--accent); opacity: .45; }
-#wz-dots li.now { background: var(--accent); }
+#view-setup { max-width: 700px; margin: 0 auto; }
+#wz-dots { display: flex; gap: 6px; margin-bottom: 18px; }
+#wz-count { margin-bottom: 6px; color: var(--accent-ink); font-size: .72rem; font-weight: 700; letter-spacing: .13em;
+  text-transform: uppercase; }
+#wz-dots li { flex: 1; height: 6px; border-radius: 99px; background: var(--track); }
+#wz-dots li.past { background: var(--accent); opacity: .5; }
+#wz-dots li.now { background: linear-gradient(90deg, var(--accent), var(--glow));
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--glow) 70%, transparent); }
 .wz-step { display: grid; gap: 12px; }
-.wz-step h3 { font-size: 1.15rem; }
+.wz-step h3 { font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; }
 .wz-step .callout, .wz-step .bar, .wz-step .note, .wz-step form { margin: 0; }
-.wz-step ul.plain { padding-left: 20px; list-style: disc; }
-.wz-step form { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--sunk); }
+.wz-step ul.plain { padding-left: 20px; list-style: disc; display: grid; gap: 4px; }
+.wz-step ul.plain li::marker { color: var(--accent-ink); }
+.wz-step form { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--sunk); border: 1px solid var(--line); }
 .wz-step form div { display: flex; gap: 8px; }
-.field { display: grid; gap: 4px; }
-.field > span { font-size: .85rem; font-weight: 550; }
+.field { display: grid; gap: 5px; }
+.field > span { font-size: .85rem; font-weight: 600; }
 .check { display: flex; align-items: flex-start; gap: 9px; font-weight: 550; }
 .check input { margin-top: 3px; flex: none; }
-.wz-foot { display: flex; align-items: center; gap: 8px; margin-top: 20px; padding-top: 16px;
+.wz-foot { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-top: 18px;
   border-top: 1px solid var(--line); }
+.wz-foot button { min-height: 40px; padding: 0 18px; border-radius: 11px; }
 
 @media (max-width: 899px) {
   body { display: block; }
   #side { display: contents; }
+  /* the top bar and the shortcuts: the project page's glass bar; both are small and above scrolling content only */
   .brand { position: sticky; top: 0; z-index: 5; padding: calc(9px + env(safe-area-inset-top)) 140px 9px 14px;
-    background: var(--surface); border-bottom: 1px solid var(--line); }
+    background: color-mix(in srgb, var(--bg) 80%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+  .brand .logo { width: 30px; height: 30px; }
   h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .side-foot { position: fixed; z-index: 6; top: calc(9px + env(safe-area-inset-top)); right: 10px; margin: 0; padding: 0;
     flex-wrap: nowrap; }
@@ -460,28 +555,35 @@ body.setup nav, body.setup #pending { display: none; }
   #nav { position: fixed; z-index: 21; top: 0; right: 0; bottom: 0; width: min(86vw, 330px); align-content: start;
     padding: calc(10px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
     background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto;
+    box-shadow: -30px 0 60px -30px rgba(0, 0, 0, .5);
     transform: translateX(100%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
   body.menu #nav { transform: none; visibility: visible; transition: transform .22s ease; }
-  body.menu #scrim { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .45); }
-  .nav-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 10px; font-weight: 650; }
+  body.menu #scrim { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(5, 8, 12, .55); }
+  .nav-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 10px; font-weight: 700; }
   #nav a { padding: 11px 10px; }
   #tabs { display: grid; position: fixed; z-index: 5; left: 0; right: 0; bottom: 0;
     grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    background: var(--surface); border-top: 1px solid var(--line); }
-  #tabs a, #menu-open { flex-direction: column; gap: 2px; padding: 6px 0 4px; font-size: .7rem; }
+    background: color-mix(in srgb, var(--surface) 82%, transparent); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+  #tabs a, #menu-open { flex-direction: column; gap: 3px; padding: 7px 0 4px; font-size: .7rem; }
   #tabs a:hover, #menu-open:hover:not(:disabled) { background: none; }
-  #tabs [aria-current="page"] { background: none; color: var(--accent-ink); }
+  #tabs [aria-current="page"] { background: none; color: var(--accent-ink); box-shadow: none; }
   #tabs [aria-current="page"] .i { background: var(--accent-soft); border-radius: 8px;
     box-shadow: 0 0 0 4px var(--accent-soft), 12px 0 0 4px var(--accent-soft), -12px 0 0 4px var(--accent-soft); }
-  main { padding: 18px 14px calc(92px + env(safe-area-inset-bottom)); }
-  h2 { font-size: 1.35rem; }
-  .vh { margin-bottom: 16px; }
-  .card { padding: 16px; }
+  main { padding: 22px 14px calc(92px + env(safe-area-inset-bottom)); }
+  h2 { font-size: 1.6rem; }
+  .lead { font-size: .95rem; margin-top: 6px; }
+  .vh { margin-bottom: 18px; }
+  .card { padding: 16px; border-radius: 16px; }
   .grid, .col, .cols, .music { gap: 12px; }
   #pending { top: calc(62px + env(safe-area-inset-top)); }
   #toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
   pre.text { max-height: 62vh; }
 }
+@media (min-width: 900px) {
+  body::before, body::after { left: 244px; }
+}
+body.login::before, body.login::after { left: 0; height: 560px; }
 </style>
 </head>
 <body>
@@ -516,6 +618,29 @@ body.setup nav, body.setup #pending { display: none; }
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15.500V4M7.500 8.500L12 4l4.500 4.500M4 15.500V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3.500"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11.500M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></symbol>
   <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.8"/><path d="M7 10.5v3M10.5 10.5v3M14 10.5v3M17 10.5v3M6.5 17v2.5M17.5 17v2.5"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 13.6V5.5a2 2 0 0 1 4 0v8.1a4 4 0 1 1-4 0z"/><path d="M12 10v6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M8 19.5V5M4.5 8.5L8 5l3.5 3.5M16 4.5V19M12.5 15.5L16 19l3.5-3.5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5.5 13.5H12L11 21l7.5-10.5H12z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><rect x="5.5" y="3" width="13" height="18" rx="2.5"/><circle cx="12" cy="14" r="3.3"/><circle cx="12" cy="7.3" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4"/><path d="M10.9 12.6L19.5 4M16.5 7l2.5 2.5M14.2 9.3l2 2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 5h15a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H10L5.5 20v-3.5h-1a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></symbol>
+  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></symbol>
+  <symbol id="i-zigbee" viewBox="0 0 24 24"><path d="M5.5 6.5h13L5.5 17.5h13"/></symbol>
+  <symbol id="i-thread" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2"/><circle cx="5.5" cy="17" r="2"/><circle cx="18.5" cy="17" r="2"/><path d="M11 7.3l-4.5 7.9M13 7.3l4.5 7.9M7.5 17h9"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M6.5 6.8h.1M9 6.8h.1"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8M7.2 6.2a7.5 7.5 0 1 0 9.6 0"/></symbol>
+  <symbol id="i-steps" viewBox="0 0 24 24"><path d="M10 6.5h10M10 12h10M10 17.5h10M4 6.5l1.2 1.2L7.5 5.3M4 12l1.2 1.2 2.3-2.4M4 17.5l1.2 1.2 2.3-2.4"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".9" fill="currentColor"/><circle cx="4.8" cy="12" r=".9" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".9" fill="currentColor"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></symbol>
 </svg>
 
 <aside id="side">
@@ -569,7 +694,7 @@ body.setup nav, body.setup #pending { display: none; }
 <p class="callout info" id="guest" hidden data-i18n="com.guest">You are connected over Wi-Fi. Settings, services, logs and files are only available over the USB network.</p>
 
 <section id="view-overview">
-  <div class="vh"><div><h2 data-i18n="nav.overview">Overview</h2><p class="lead" data-i18n="ov.lead">The speaker as it is right now.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.speaker">Speaker</p><h2 data-i18n="nav.overview">Overview</h2><p class="lead" data-i18n="ov.lead">The speaker as it is right now.</p></div></div>
   <div class="grid">
     <div class="card s2 hero">
       <svg class="ringsvg" viewBox="-53 -53 106 106" role="img" aria-label="Light ring" data-i18n-aria="nav.ring"></svg>
@@ -597,7 +722,7 @@ body.setup nav, body.setup #pending { display: none; }
       <a class="tile" id="t-bt" href="#bluetooth"><svg class="i" aria-hidden="true"><use href="#i-bluetooth"/></svg><span><small>Bluetooth</small><b>–</b></span></a>
     </div>
     <div class="card">
-      <h3>CPU</h3>
+      <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-system"/></svg>CPU</h3>
       <div class="big" id="cpu-pct">–</div>
       <p class="note" id="cpu-tts" hidden></p>
       <div class="meter"><div id="cpu-bar"></div></div>
@@ -609,7 +734,7 @@ body.setup nav, body.setup #pending { display: none; }
       </dl>
     </div>
     <div class="card">
-      <h3 data-i18n="ov.memory">Memory</h3>
+      <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-memory"/></svg><span data-i18n="ov.memory">Memory</span></h3>
       <div class="big" id="mem-pct">–</div>
       <div class="meter"><div id="mem-bar"></div></div>
       <dl class="kv">
@@ -618,11 +743,11 @@ body.setup nav, body.setup #pending { display: none; }
       </dl>
     </div>
     <div class="card">
-      <h3 data-i18n="ov.temps">Temperatures</h3>
+      <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-temp"/></svg><span data-i18n="ov.temps">Temperatures</span></h3>
       <div id="temps"></div>
     </div>
     <div class="card">
-      <h3 data-i18n="nav.device">Device</h3>
+      <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="nav.device">Device</span></h3>
       <dl class="kv">
         <dt data-i18n="ov.uptime">Uptime</dt><dd id="uptime">–</dd>
         <dt data-i18n="ov.clock">Clock (UTC)</dt><dd id="clock">–</dd>
@@ -631,7 +756,7 @@ body.setup nav, body.setup #pending { display: none; }
       </dl>
     </div>
     <div class="card">
-      <h3 data-i18n="ov.usb">USB network</h3>
+      <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-transfer"/></svg><span data-i18n="ov.usb">USB network</span></h3>
       <dl class="kv">
         <dt data-i18n="ov.rx">Receive</dt><dd id="net-rx">–</dd>
         <dt data-i18n="ov.tx">Transmit</dt><dd id="net-tx">–</dd>
@@ -640,14 +765,14 @@ body.setup nav, body.setup #pending { display: none; }
       </dl>
     </div>
     <div class="card">
-      <h3 data-i18n="ov.rails">Power rails</h3>
+      <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-bolt"/></svg><span data-i18n="ov.rails">Power rails</span></h3>
       <dl class="kv" id="rails"></dl>
     </div>
   </div>
 </section>
 
 <section id="view-music" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.music">Music</h2><p class="lead" data-i18n="mu.lead">Drop songs onto the page and play them on the Echo.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.speaker">Speaker</p><h2 data-i18n="nav.music">Music</h2><p class="lead" data-i18n="mu.lead">Drop songs onto the page and play them on the Echo.</p></div></div>
   <div class="music">
     <div class="card" id="player">
       <div class="now">
@@ -676,7 +801,7 @@ body.setup nav, body.setup #pending { display: none; }
       </div>
     </div>
     <div class="card">
-      <div class="ch"><h3 data-i18n="mu.library">Library</h3><span class="muted" id="storage">–</span></div>
+      <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-music"/></svg><span data-i18n="mu.library">Library</span></h3><span class="muted" id="storage">–</span></div>
       <div class="meter"><div id="storage-bar"></div></div>
       <label id="drop">
         <input id="files" type="file" accept="audio/*" multiple>
@@ -692,11 +817,11 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-sound" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.sound">Sound</h2><p class="lead" data-i18n="snd.lead">Volume, tone and the tuning of the speaker.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.speaker">Speaker</p><h2 data-i18n="nav.sound">Sound</h2><p class="lead" data-i18n="snd.lead">Volume, tone and the tuning of the speaker.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
-        <h3 data-i18n="com.volume">Volume</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-vol"/></svg><span data-i18n="com.volume">Volume</span></h3>
         <div class="volrow">
           <button class="ib mute" aria-pressed="false" aria-label="Mute" title="Mute" data-i18n-aria="com.mute" data-i18n-title="com.mute" disabled><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg></button>
           <input class="vol" type="range" min="0" max="100" step="1" aria-label="Volume" data-i18n-aria="com.volume" disabled>
@@ -707,18 +832,18 @@ body.setup nav, body.setup #pending { display: none; }
         <p class="note" data-i18n="snd.ringNote">Whether volume changes show on the ring is set under <a href="#ring">Light ring</a>.</p>
       </div>
       <div class="card" data-more="sound" hidden>
-        <h3 data-i18n="com.advanced">Advanced</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
     <div class="col">
       <div class="card">
-        <div class="ch"><h3 data-i18n="snd.tone">Tone</h3><button id="eq-flat" hidden data-i18n="snd.flat">Flat</button></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sound"/></svg><span data-i18n="snd.tone">Tone</span></h3><button id="eq-flat" hidden data-i18n="snd.flat">Flat</button></div>
         <p class="muted" data-i18n="snd.toneNote">On top of the speaker tuning. Changes are heard at once.</p>
         <ul class="rows" data-rows="dsp.bass dsp.mid dsp.treble dsp.boost"></ul>
       </div>
       <div class="card">
-        <div class="ch"><h3 data-i18n="feature.dsp">Speaker tuning</h3><span class="pill" id="sd-dsp">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-speaker"/></svg><span data-i18n="feature.dsp">Speaker tuning</span></h3><span class="pill" id="sd-dsp">–</span></div>
         <p class="muted" data-i18n="snd.dspNote">The tuning this speaker has on Fire OS: loudness by volume, bass, compressor and limiter. It needs the tuning file from Fire OS (see <a href="#system">System</a>) and the system volume; without them the speaker plays untuned.</p>
         <ul class="rows" data-rows="svc:dsp"></ul>
       </div>
@@ -727,15 +852,15 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-voice" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.voice">Voice</h2><p class="lead" data-i18n="vc.lead">The wake word, the assistant and what it needs.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.speaker">Speaker</p><h2 data-i18n="nav.voice">Voice</h2><p class="lead" data-i18n="vc.lead">The wake word, the assistant and what it needs.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
-        <h3 data-i18n="vc.assistant">Assistant</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sparkle"/></svg><span data-i18n="vc.assistant">Assistant</span></h3>
         <ul class="rows" data-rows="svc:assistant svc:voice voice.wake_word voice.sensitivity voice.language voice.voice_de"></ul>
       </div>
       <div class="card">
-        <div class="ch"><h3 data-i18n="vc.key">Claude API key</h3><span class="pill" id="vc-key-state">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-key"/></svg><span data-i18n="vc.key">Claude API key</span></h3><span class="pill" id="vc-key-state">–</span></div>
         <p class="muted" data-i18n="vc.keyNote">Questions go from the Echo to the Anthropic API and are billed to the key's account.</p>
         <div id="vc-key-box">
           <div class="keyrow">
@@ -751,7 +876,7 @@ body.setup nav, body.setup #pending { display: none; }
     </div>
     <div class="col">
       <div class="card" id="vc-listen" hidden>
-        <div class="ch"><h3 data-i18n="vc.listen">Listening</h3><span class="pill" id="vc-state">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-mic"/></svg><span data-i18n="vc.listen">Listening</span></h3><span class="pill" id="vc-state">–</span></div>
         <svg class="beams" id="beams" viewBox="-103 -103 206 206" role="img" aria-label="The Echo from above, and how loud each direction is" data-i18n-aria="vc.beamsAria"></svg>
         <p class="said" id="vc-said"></p>
         <dl class="kv">
@@ -772,7 +897,7 @@ body.setup nav, body.setup #pending { display: none; }
         <p class="note" id="vc-hint" data-i18n="vc.hint">The Echo from above: Volume down at the top, the microphone button on the right, Volume up at the bottom, Action on the left. Each tile is one direction the microphones listen in and fills when a sound comes from there; the outlined one is in use.</p>
       </div>
       <div class="card" id="vc-say-card" hidden>
-        <h3 data-i18n="vc.say">Type to the assistant</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="vc.say">Type to the assistant</span></h3>
         <p class="muted" data-i18n="vc.sayNote">A line here is taken as if it had been said after the wake word.</p>
         <form id="vc-say" class="sayrow">
           <input id="vc-say-text" type="text" maxlength="300" autocomplete="off" placeholder="set a timer for ten minutes" aria-label="What to say to the assistant" data-i18n-aria="vc.sayAria" required>
@@ -781,16 +906,16 @@ body.setup nav, body.setup #pending { display: none; }
         <ul class="rows wrap" id="vc-history"></ul>
       </div>
       <div class="card">
-        <h3 data-i18n="vc.timers">Timers and alarms</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-clock"/></svg><span data-i18n="vc.timers">Timers and alarms</span></h3>
         <ul class="rows wrap" id="vc-timers"></ul>
         <div class="blank" id="vc-timers-none"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span id="vc-timers-text" data-i18n="vc.noTimers">No timer runs and no alarm is set.</span></div>
       </div>
       <div class="card" data-optional>
-        <h3 data-i18n="vc.timeAlarms">Time and alarms</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-globe"/></svg><span data-i18n="vc.timeAlarms">Time and alarms</span></h3>
         <ul class="rows" data-rows="voice.timezone voice.ring_volume"></ul>
       </div>
       <div class="card" data-more="voice" hidden>
-        <h3 data-i18n="com.advanced">Advanced</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
@@ -798,7 +923,7 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-ring" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.ring">Light ring</h2><p class="lead" data-i18n="lr.lead">What the twelve lights on top show, and how bright.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.speaker">Speaker</p><h2 data-i18n="nav.ring">Light ring</h2><p class="lead" data-i18n="lr.lead">What the twelve lights on top show, and how bright.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card hero">
@@ -813,18 +938,18 @@ body.setup nav, body.setup #pending { display: none; }
         </div>
       </div>
       <div class="card" data-optional>
-        <h3 data-i18n="feature.visualizer">Sound display</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-wave"/></svg><span data-i18n="feature.visualizer">Sound display</span></h3>
         <p class="muted" data-i18n="lr.vizNote">The ring moves with whatever the speaker plays.</p>
         <ul class="rows" data-rows="svc:visualizer visualizer.style"></ul>
       </div>
     </div>
     <div class="col">
       <div class="card" data-optional>
-        <h3 data-i18n="lr.ring">Ring</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-ring"/></svg><span data-i18n="lr.ring">Ring</span></h3>
         <ul class="rows" data-rows="svc:ring ring.auto_brightness ring.min_brightness volume.ring svc:bootanim"></ul>
       </div>
       <div class="card" data-more="ring" hidden>
-        <h3 data-i18n="com.advanced">Advanced</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
@@ -832,11 +957,11 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-wifi" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.wifi">Wi-Fi</h2><p class="lead" data-i18n="wf.lead">The network the Echo joins at every start.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.connections">Connections</p><h2 data-i18n="nav.wifi">Wi-Fi</h2><p class="lead" data-i18n="wf.lead">The network the Echo joins at every start.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
-        <div class="ch"><h3 data-i18n="wf.network">Network</h3><span class="pill" id="wifi-state">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-wifi"/></svg><span data-i18n="wf.network">Network</span></h3><span class="pill" id="wifi-state">–</span></div>
         <div class="sum"><span id="wifi-bars"></span><span id="wifi-ssid">–</span></div>
         <dl class="kv">
           <dt>Signal</dt><dd id="wifi-signal">–</dd>
@@ -863,11 +988,11 @@ body.setup nav, body.setup #pending { display: none; }
     </div>
     <div class="col">
       <div class="card" data-optional>
-        <h3 data-i18n="com.settings">Settings</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sliders"/></svg><span data-i18n="com.settings">Settings</span></h3>
         <ul class="rows" data-rows="svc:wifi wifi.country"></ul>
       </div>
       <div class="card" data-more="wifi" hidden>
-        <h3 data-i18n="com.advanced">Advanced</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
@@ -875,11 +1000,11 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-bluetooth" hidden>
-  <div class="vh"><div><h2>Bluetooth</h2><p class="lead" data-i18n="bt.lead">Phones play on the Echo as on any Bluetooth speaker.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.connections">Connections</p><h2>Bluetooth</h2><p class="lead" data-i18n="bt.lead">Phones play on the Echo as on any Bluetooth speaker.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
-        <div class="ch"><h3 data-i18n="bt.radio">Bluetooth radio</h3>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-bluetooth"/></svg><span data-i18n="bt.radio">Bluetooth radio</span></h3>
           <button id="bt-power" class="sw" role="switch" aria-checked="false" aria-label="Bluetooth power" data-i18n-aria="bt.power" disabled></button></div>
         <dl class="kv">
           <dt>Controller</dt><dd id="bt-state">–</dd>
@@ -892,18 +1017,18 @@ body.setup nav, body.setup #pending { display: none; }
         <p class="note" data-i18n="bt.note">Pairing mode: also by holding the action button 3 s. Paired phones connect by themselves; the Echo never connects to them. The switch turns the radio off until the next start.</p>
       </div>
       <div class="card">
-        <div class="ch"><h3 data-i18n="bt.nearby">Nearby devices</h3><button id="bt-scan" disabled data-i18n="com.scan">Scan</button></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-radar"/></svg><span data-i18n="bt.nearby">Nearby devices</span></h3><button id="bt-scan" disabled data-i18n="com.scan">Scan</button></div>
         <ul class="rows wrap" id="bt-list"></ul>
         <p class="muted" data-i18n="bt.nearbyNote">A look at what the radio hears, to check that it works.</p>
       </div>
     </div>
     <div class="col">
       <div class="card" data-optional>
-        <h3 data-i18n="com.settings">Settings</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sliders"/></svg><span data-i18n="com.settings">Settings</span></h3>
         <ul class="rows" data-rows="svc:bluetooth bluetooth.name bluetooth.pair_seconds bluetooth.sound"></ul>
       </div>
       <div class="card" data-more="bluetooth" hidden>
-        <h3 data-i18n="com.advanced">Advanced</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
@@ -911,11 +1036,11 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-home" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.home">Smart home</h2><p class="lead" data-i18n="sh.lead">The Echo's Zigbee and Thread radio, for Home Assistant.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.connections">Connections</p><h2 data-i18n="nav.home">Smart home</h2><p class="lead" data-i18n="sh.lead">The Echo's Zigbee and Thread radio, for Home Assistant.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
-        <div class="ch"><h3>Zigbee</h3><span class="pill" id="zb-state">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-zigbee"/></svg>Zigbee</h3><span class="pill" id="zb-state">–</span></div>
         <p class="muted" data-i18n="sh.zigbeeNote">A Zigbee coordinator. In Home Assistant, add ZHA with the radio type EZSP and the path <span class="mono">socket://169.254.7.2:6638</span> (over USB; the Echo's Wi-Fi address with "All networks").</p>
         <ul class="rows" data-rows="svc:zigbee zigbee.listen"></ul>
       </div>
@@ -923,13 +1048,13 @@ body.setup nav, body.setup #pending { display: none; }
     </div>
     <div class="col">
       <div class="card">
-        <div class="ch"><h3>Thread</h3><span class="pill" id="th-state">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-thread"/></svg>Thread</h3><span class="pill" id="th-state">–</span></div>
         <p class="muted" data-i18n="sh.threadNote">A Thread border router. In Home Assistant, add the OpenThread Border Router integration with the URL <span class="mono">http://169.254.7.2:8081</span>.</p>
         <ul class="rows" data-rows="svc:thread thread.infra thread.listen"></ul>
         <dl class="kv" id="th-kv" hidden></dl>
       </div>
       <div class="card" data-more="home" hidden>
-        <h3 data-i18n="com.advanced">Advanced</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
@@ -937,11 +1062,11 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-security" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.security">Security</h2><p class="lead" data-i18n="sec.lead">Who reaches the Echo, and what they are asked for.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.device">Device</p><h2 data-i18n="nav.security">Security</h2><p class="lead" data-i18n="sec.lead">Who reaches the Echo, and what they are asked for.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
-        <div class="ch"><h3 data-i18n="sec.login">Login</h3><span class="pill" id="auth-state">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="sec.login">Login</span></h3><span class="pill" id="auth-state">–</span></div>
         <p class="muted" data-i18n="sec.loginNote">One PIN or password for the whole web interface, asked once per browser and again after 30 days or a restart of the Echo. Forgotten: restart the Echo and, once the ring lights up, hold both volume buttons until it flashes green three times (about 10 s).</p>
         <p class="muted" id="auth-msg" hidden data-i18n="sec.usbOnly">The login is changed over the USB network only.</p>
         <div id="auth-box">
@@ -952,17 +1077,17 @@ body.setup nav, body.setup #pending { display: none; }
     </div>
     <div class="col">
       <div class="card" data-optional>
-        <h3 data-i18n="feature.webui">Web interface</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-window"/></svg><span data-i18n="feature.webui">Web interface</span></h3>
         <p class="muted" data-i18n="sec.webuiNote">Nothing is encrypted on the way (no HTTPS). Changing the Echo is possible over USB only, whatever is set here: over Wi-Fi there are the overview, the volume and the music.</p>
         <ul class="rows" data-rows="webui.listen"></ul>
       </div>
       <div class="card" data-optional>
-        <h3>Telnet</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-debug"/></svg>Telnet</h3>
         <p class="muted" data-i18n="sec.telnetNote">A root shell on port 23 without any password, for development.</p>
         <ul class="rows" data-rows="svc:telnet telnet.listen"></ul>
       </div>
       <div class="card" data-more="security" hidden>
-        <h3 data-i18n="com.advanced">Advanced</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
@@ -970,11 +1095,11 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-system" hidden>
-  <div class="vh"><div><h2>System</h2><p class="lead" data-i18n="sys.lead">The software on the Echo, its files from Fire OS, and restarting.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.device">Device</p><h2>System</h2><p class="lead" data-i18n="sys.lead">The software on the Echo, its files from Fire OS, and restarting.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
-        <h3 data-i18n="sys.about">About</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="sys.about">About</span></h3>
         <dl class="kv">
           <dt data-i18n="nav.device">Device</dt><dd id="sys-model">–</dd>
           <dt data-i18n="sys.release">Release</dt><dd id="release">–</dd>
@@ -985,24 +1110,24 @@ body.setup nav, body.setup #pending { display: none; }
       </div>
       <div class="card">
         <div class="ch flat">
-          <div class="stack"><h3 data-i18n="sys.restart">Restart</h3><span class="meta" data-i18n="sys.restartNote">The page reconnects by itself once the Echo is back.</span></div>
+          <svg class="i ico" aria-hidden="true"><use href="#i-power"/></svg><div class="stack"><h3 data-i18n="sys.restart">Restart</h3><span class="meta" data-i18n="sys.restartNote">The page reconnects by itself once the Echo is back.</span></div>
           <button id="reboot" data-i18n="sys.reboot">Reboot</button>
         </div>
       </div>
       <div class="card">
         <div class="ch flat">
-          <div class="stack"><h3 data-i18n="wz.setup">Setup</h3><span class="meta" data-i18n="sys.setupNote">Login, Fire OS files and image, Wi-Fi, device name and voice assistant, step by step.</span></div>
+          <svg class="i ico" aria-hidden="true"><use href="#i-steps"/></svg><div class="stack"><h3 data-i18n="wz.setup">Setup</h3><span class="meta" data-i18n="sys.setupNote">Login, Fire OS files and image, Wi-Fi, device name and voice assistant, step by step.</span></div>
           <a class="btn" href="#setup" data-i18n="sys.setupAgain">Run setup again</a>
         </div>
       </div>
       <div class="card" data-optional>
-        <h3 data-i18n="feature.webui">Web interface</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-window"/></svg><span data-i18n="feature.webui">Web interface</span></h3>
         <ul class="rows" data-rows="webui.storage_mb svc:webui"></ul>
       </div>
     </div>
     <div class="col">
       <div class="card">
-        <div class="ch"><h3 data-i18n="fo.files">Fire OS files</h3><span class="pill" id="fireos-state">–</span></div>
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="fo.files">Fire OS files</span></h3><span class="pill" id="fireos-state">–</span></div>
         <p class="muted"><span data-i18n="fo.note">Wi-Fi firmware and the speaker tuning, kept on lidar's slot so a wiped Fire OS does not matter. Keep a backup: an Echo without Fire OS and without this copy needs one.</span> <span id="fireos-src"></span></p>
         <ul class="rows" id="fireos-files"></ul>
         <div class="bar">
@@ -1017,7 +1142,7 @@ body.setup nav, body.setup #pending { display: none; }
         </div>
       </div>
       <div class="card" data-more="system" hidden>
-        <h3 data-i18n="sys.other">Other services and settings</h3>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="sys.other">Other services and settings</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
@@ -1026,7 +1151,7 @@ body.setup nav, body.setup #pending { display: none; }
 
 <section id="view-debug" hidden>
   <div class="vh">
-    <div><h2 data-i18n="nav.debug">Debug</h2><p class="lead" data-i18n="dbg.lead">Logs and what runs.</p></div>
+    <div><p class="eyebrow" data-i18n="nav.device">Device</p><h2 data-i18n="nav.debug">Debug</h2><p class="lead" data-i18n="dbg.lead">Logs and what runs.</p></div>
     <div class="seg" id="debug-tabs" role="tablist">
       <button role="tab" data-tab="log" aria-selected="true" data-i18n="dbg.log">Kernel log</button>
       <button role="tab" data-tab="procs" aria-selected="false" data-i18n="dbg.procs">Processes</button>
@@ -1047,17 +1172,17 @@ body.setup nav, body.setup #pending { display: none; }
     <pre class="text" id="log"></pre>
   </div>
   <div class="card" id="tab-procs" role="tabpanel" hidden>
-    <div class="ch"><h3 data-i18n="dbg.procs">Processes</h3><button id="procs-refresh" data-i18n="com.refresh">Refresh</button></div>
+    <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-list"/></svg><span data-i18n="dbg.procs">Processes</span></h3><button id="procs-refresh" data-i18n="com.refresh">Refresh</button></div>
     <pre class="text" id="procs"></pre>
   </div>
   <div class="card" id="tab-sysinfo" role="tabpanel" hidden>
-    <div class="ch"><h3 data-i18n="dbg.storageTitle">Storage, mounts and modules</h3><button id="sysinfo-refresh" data-i18n="com.refresh">Refresh</button></div>
+    <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-disk"/></svg><span data-i18n="dbg.storageTitle">Storage, mounts and modules</span></h3><button id="sysinfo-refresh" data-i18n="com.refresh">Refresh</button></div>
     <pre class="text" id="sysinfo"></pre>
   </div>
 </section>
 
 <section id="view-files" hidden>
-  <div class="vh"><div><h2 data-i18n="nav.files">Files</h2><p class="lead" data-i18n="fb.lead">A look into the Echo's filesystem.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.device">Device</p><h2 data-i18n="nav.files">Files</h2><p class="lead" data-i18n="fb.lead">A look into the Echo's filesystem.</p></div></div>
   <div class="col">
     <div class="card">
       <div id="fb-crumbs"></div>
@@ -1072,13 +1197,13 @@ body.setup nav, body.setup #pending { display: none; }
 </section>
 
 <section id="view-setup" hidden>
-  <div class="vh"><h2 data-i18n="wz.setup">Setup</h2><button id="wz-later" class="ghost" data-i18n="wz.later">Not now</button></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.device">Device</p><h2 data-i18n="wz.setup">Setup</h2></div><button id="wz-later" class="ghost" data-i18n="wz.later">Not now</button></div>
   <ul id="wz-dots" aria-hidden="true"></ul>
   <div class="card">
     <p class="muted" id="wz-count" role="status"></p>
 
     <div class="wz-step" data-step="welcome">
-      <h3 data-i18n="wz.welcome">Welcome</h3>
+      <h3 class="grad" data-i18n="wz.welcome">Welcome</h3>
       <p data-i18n="wz.intro">This Echo Plus runs lidar: mainline Linux with its own services for the speaker, the LED ring, Wi-Fi, Bluetooth and the Zigbee and Thread radio, in place of Fire OS. lidar is an independent project and not affiliated with the maker of the device.</p>
       <p data-i18n="wz.steps">A few steps get it ready:</p>
       <ul class="plain">
@@ -1190,7 +1315,7 @@ body.setup nav, body.setup #pending { display: none; }
 <div id="login" hidden>
   <div class="card">
     <form id="login-form">
-      <div class="ch"><h2>Echo Plus</h2><div class="seg langsw" role="radiogroup" aria-label="Language" data-i18n-aria="com.language"><button type="button" role="radio" data-lang="en" lang="en">EN</button><button type="button" role="radio" data-lang="de" lang="de">DE</button></div></div>
+      <div class="ch"><div class="login-brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><g class="spin"><circle class="arc t1" cx="16" cy="16" r="12" pathLength="100" stroke-dasharray="34 100"/><circle class="arc t2" cx="16" cy="16" r="12" pathLength="100" stroke-dasharray="18 100" stroke-dashoffset="-16"/><circle class="arc head" cx="16" cy="16" r="12" pathLength="100" stroke-dasharray="7 100" stroke-dashoffset="-27"/></g></svg><h2 class="grad">Echo Plus</h2></div><div class="seg langsw" role="radiogroup" aria-label="Language" data-i18n-aria="com.language"><button type="button" role="radio" data-lang="en" lang="en">EN</button><button type="button" role="radio" data-lang="de" lang="de">DE</button></div></div>
       <label class="field"><span id="login-label" data-i18n="login.cred">PIN or password</span>
         <input id="login-cred" type="password" maxlength="128" required autocomplete="current-password"></label>
       <p class="callout" id="login-msg" role="alert" hidden></p>
