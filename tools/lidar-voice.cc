@@ -9,7 +9,8 @@
  *             devices, decimated to 16 kHz here (a windowed-sinc FIR: the
  *             phase between mics must stay intact)
  *   echo      WebRTC AEC3 on all seven mics at once (multi-channel capture),
- *             with the reference as the one render channel
+ *             with the reference as the one render channel; its residual
+ *             echo suppressor is all but off (kAec3Trials)
  *   beams     12 fixed superdirective beams, 30 degrees apart in the plane
  *             of the array (STFT, 512 points, hop 256): for each beam and
  *             frequency the weights minimise diffuse noise for a unit gain
@@ -40,7 +41,7 @@
  *   -o  beam (default); mix: the echo-cancelled ring mics averaged, without
  *       beams; centre: the centre mic alone (both for comparison)
  *   -c  1 (default): the beams use the centre mic too; 0: the ring only
- *   -n  noise suppression level (0 off, 1 low, 2 moderate, 3 high), default 2
+ *   -n  noise suppression level (0 off, 1 low, 2 moderate, 3 high), default 1
  *   -g  adaptive digital gain (AGC2)
  *   -w  white noise gain floor in dB (-30 to 8), default -5
  *   -v  levels, beam and echo canceller statistics on stderr once a second
@@ -60,6 +61,27 @@
 #include <string>
 #include <unistd.h>
 #include <vector>
+
+/* exported by libwebrtc-audio-processing-2, without an installed header */
+namespace webrtc::field_trial {
+void InitFieldTrialsFromString(const char *trials_string);
+}
+
+/*
+ * AEC3's residual echo suppressor, tuned all but transparent: with music
+ * playing it took the voice down with the echo. Measured on this device,
+ * music at 30 % and "Hey Jarvis" from across the room: the voice 8 dB over
+ * the music at the mics, then wake word probability 0.000 with the stock
+ * tuning, 0.99 with this one, and no false wake from the music alone. The
+ * linear filter still removes the echo; only its rest is left to the noise
+ * suppression. webrtc::field_trial keeps only the pointer, read whenever
+ * APM creates AEC3, so the string must stay for the whole run.
+ */
+constexpr char kAec3Trials[] = "WebRTC-Aec3SuppressorTuningOverride/"
+	"normal_tuning_mask_lf_enr_transparent:100,normal_tuning_mask_lf_enr_suppress:200,"
+	"normal_tuning_mask_hf_enr_transparent:100,normal_tuning_mask_hf_enr_suppress:200,"
+	"nearend_tuning_mask_lf_enr_transparent:100,nearend_tuning_mask_lf_enr_suppress:200,"
+	"nearend_tuning_mask_hf_enr_transparent:100,nearend_tuning_mask_hf_enr_suppress:200/";
 
 namespace {
 
@@ -555,7 +577,7 @@ int main(int argc, char **argv)
 	const char *mic_dev = "lidar_mic8", *ref_dev = "lidar_ref";
 	std::string state = "/run/lidar-voice.json", mode = "beam";
 	double radius_mm = 32, wng_db = -5;
-	int fixed_beam = -1, ns_level = 2, centre = 1, opt;
+	int fixed_beam = -1, ns_level = 1, centre = 1, opt;
 	bool agc = false, verbose = false;
 
 	while ((opt = getopt(argc, argv, "m:R:r:b:o:n:gw:c:s:v")) != -1) {
@@ -605,6 +627,7 @@ int main(int argc, char **argv)
 	aec_cfg.high_pass_filter.enabled = true;
 	aec_cfg.pipeline.multi_channel_capture = true;
 	aec_cfg.pipeline.multi_channel_render = false;
+	webrtc::field_trial::InitFieldTrialsFromString(kAec3Trials);
 	rtc::scoped_refptr<webrtc::AudioProcessing> aec = webrtc::AudioProcessingBuilder().Create();
 	aec->ApplyConfig(aec_cfg);
 
