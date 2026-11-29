@@ -47,6 +47,25 @@ Next track
 Previous track
 That did not work
 I can't do that
+Currently
+with
+between
+degree
+degrees
+minus
+the chance of rain is
+percent
+Set the place for the weather in the web interface first
+I can't get the weather right now
+clear skies
+some clouds
+overcast skies
+fog
+drizzle
+rain
+snow
+showers
+thunderstorms
 Monday
 Tuesday
 Wednesday
@@ -156,3 +175,8 @@ twenty-eighth
 twenty-ninth
 thirtieth
 thirty-first
+sixty
+seventy
+eighty
+ninety
+one hundred

@@ -136,9 +136,31 @@ en | skip | media command=next
 en | previous track | media command=previous
 en | go back | media command=previous
 en | play some jazz | unmatched
-en | what's the weather like tomorrow | unmatched
 en | turn on the kitchen lights | unmatched
 en | ... | unmatched
+
+# English: weather
+en | what's the weather | weather
+en | weather | weather
+en | What's the weather like today? | weather day=today
+en | how's the weather tomorrow | weather day=tomorrow
+en | what's the weather going to be like tomorrow | weather day=tomorrow
+en | weather forecast for tomorrow | weather day=tomorrow
+en | tell me the forecast | weather
+en | will it rain | weather about=rain
+en | will it rain today | weather about=rain day=today
+en | is it going to rain tomorrow | weather about=rain day=tomorrow
+en | is it raining | weather about=rain
+en | do I need an umbrella | weather about=rain
+en | how warm is it | weather about=temperature
+en | how cold is it outside | weather about=temperature
+en | what's the temperature | weather about=temperature
+en | how many degrees is it | weather about=temperature
+en | how hot will it be tomorrow | weather about=temperature day=tomorrow
+en | what's the weather in paris | unmatched
+en | what's the weather today and tomorrow | unmatched
+en | will it rain on friday | unmatched
+en | won't it rain | unmatched
 
 # German: volume
 de | lauter | volume_change direction=up
@@ -261,5 +283,27 @@ de | überspringen | media command=next
 de | vorheriges lied | media command=previous
 de | zurück | media command=previous
 de | spiele jazz | unmatched
-de | wie wird das wetter morgen | unmatched
+de | wie wird das wetter übermorgen | unmatched
 de | mach das licht in der küche an | unmatched
+
+# German: weather
+de | wie ist das wetter | weather
+de | Wetter | weather
+de | wie wird das wetter morgen | weather day=tomorrow
+de | Wie ist das Wetter heute? | weather day=today
+de | wie ist das wetter heute morgen | weather day=today
+de | was sagt der wetterbericht für morgen | weather day=tomorrow
+de | sag mir die wettervorhersage | weather
+de | regnet es heute | weather about=rain day=today
+de | regnet's | weather about=rain
+de | wird es morgen regnen | weather about=rain day=tomorrow
+de | gibt es morgen früh regen | weather about=rain day=tomorrow
+de | brauche ich heute einen regenschirm | weather about=rain day=today
+de | wie warm ist es draußen | weather about=temperature
+de | wie kalt wird es morgen | weather about=temperature day=tomorrow
+de | wie viel grad sind es | weather about=temperature
+de | wieviel grad hat es draußen | weather about=temperature
+de | wie ist die temperatur | weather about=temperature
+de | wie ist das wetter in berlin | unmatched
+de | wie ist das wetter heute und morgen | unmatched
+de | wird es nicht regnen | unmatched

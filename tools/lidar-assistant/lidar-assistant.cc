@@ -29,7 +29,11 @@
 //   -t          test: utterances from stdin instead of the FIFO, commands
 //               printed ("run ...") instead of run, a clock that only moves
 //               by "!advance <seconds>" and is unset until "!clock
-//               <YYYY-MM-DD> <HH:MM>"; "!state" prints the state
+//               <YYYY-MM-DD> <HH:MM>"; "!state" prints the state. The
+//               weather: "!place <latitude> <longitude>" is the place
+//               (unset without them), "!fetch <file>" what the forecast
+//               request gets (it fails without one); "!wmo <code>" prints
+//               the condition of a WMO weather code
 //   -n          with -t: only print the action of each utterance
 //   -P          print every phrase and number word of the answers, and exit
 //   -S          print the actions as JSON (name, description, input_schema),
@@ -52,6 +56,12 @@
 // ring before lidar-time has the time from the network (lidar-time.synced).
 // An alarm or timer rings until it is stopped ("stop", a button, "!stop"),
 // for 10 minutes at most.
+//
+// The weather is asked for when it is wanted, never ahead: Open-Meteo's
+// forecast for the place in "lidar-feature get assistant latitude" and
+// longitude (rounded to about 1 km), through wget (busybox, HTTPS with its
+// ssl_client), 4 s at most, and only with the clock from the network (the
+// certificate check needs it). The daemon waits for it meanwhile.
 #include "assistant.h"
 
 #include <algorithm>
@@ -85,6 +95,7 @@ static std::string say_command, sound_file, speaker = "lidar_speaker", button = 
 static std::string claude_command;
 static std::vector<pid_t> claude_pids;	// the last one may still be answering
 static int ring_volume = 30;
+static std::string test_latitude, test_longitude, test_fetch;
 
 struct Timer {
 	std::string name;
@@ -214,6 +225,93 @@ static int run(const std::vector<std::string> &argv, int timeout = 5)
 		if (errno != EINTR)
 			return -1;
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+static long mono_ms()
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+// Runs a command as run() does and keeps what it writes (256 kB at most):
+// its exit status, -1 if it did not run, wrote more or took longer. In
+// test mode it is printed, and what it writes is the file of "!fetch".
+static int capture(const std::vector<std::string> &argv, int timeout, std::string *out)
+{
+	std::vector<char *> args;
+	int fd[2], status;
+	bool cut = false;
+
+	out->clear();
+	for (const std::string &arg : argv)
+		args.push_back(const_cast<char *>(arg.c_str()));
+	args.push_back(nullptr);
+	if (test_mode) {
+		FILE *f = test_fetch.empty() ? nullptr : fopen(test_fetch.c_str(), "r");
+		char buf[4096];
+		size_t n;
+
+		printf("run");
+		for (const std::string &arg : argv)
+			printf(" %s", arg.c_str());
+		printf("\n");
+		if (!f)
+			return 1;
+		while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
+			out->append(buf, n);
+		fclose(f);
+		return 0;
+	}
+	if (pipe(fd))
+		return -1;
+	pid_t pid = fork();
+	if (pid < 0) {
+		close(fd[0]);
+		close(fd[1]);
+		return -1;
+	}
+	if (!pid) {
+		int null = open("/dev/null", O_WRONLY);
+
+		signal(SIGPIPE, SIG_DFL);
+		prctl(PR_SET_PDEATHSIG, SIGTERM);
+		dup2(fd[1], 1);
+		if (null >= 0)
+			dup2(null, 2);
+		close(fd[0]);
+		close(fd[1]);
+		alarm((unsigned)timeout);
+		execvp(args[0], args.data());
+		_exit(127);
+	}
+	close(fd[1]);
+	for (long until = mono_ms() + timeout * 1000L + 500;;) {
+		struct pollfd p = { fd[0], POLLIN, 0 };
+		char buf[4096];
+		long left = until - mono_ms();
+		int r = left > 0 ? poll(&p, 1, (int)left) : 0;
+
+		if (r < 0 && errno == EINTR)
+			continue;
+		ssize_t n = r > 0 ? read(fd[0], buf, sizeof(buf)) : -1;
+		if (n < 0 && r > 0 && errno == EINTR)
+			continue;
+		if (n == 0)
+			break;
+		if (n < 0 || out->size() + (size_t)n > 256 * 1024) {
+			cut = true;
+			kill(pid, SIGKILL);
+			break;
+		}
+		out->append(buf, (size_t)n);
+	}
+	close(fd[0]);
+	while (waitpid(pid, &status, 0) < 0)
+		if (errno != EINTR)
+			return -1;
+	return !cut && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
 // lidar-volume's state: "level muted vmax". The volume in percent of vmax,
@@ -971,6 +1069,75 @@ static Result date_get(const Action &)
 	return done(reply().date((tm.tm_wday + 6) % 7, tm.tm_mday, tm.tm_mon));
 }
 
+// A coordinate as lidar-feature prints it, within -max..max
+static bool coordinate(const std::string &s, double max, double *v)
+{
+	char *end;
+
+	*v = strtod(s.c_str(), &end);
+	return end != s.c_str() && (!*end || !strcmp(end, "\n")) && std::fabs(*v) <= max;
+}
+
+// Where the weather is for: "lidar-feature get assistant latitude" and
+// longitude, as the web interface stores them
+static bool place(double *latitude, double *longitude)
+{
+	std::string lat = test_latitude, lon = test_longitude;
+
+	if (!test_mode && (capture({ "lidar-feature", "get", "assistant", "latitude" }, 2, &lat) ||
+			   capture({ "lidar-feature", "get", "assistant", "longitude" }, 2, &lon)))
+		return false;
+	return coordinate(lat, 90, latitude) && coordinate(lon, 180, longitude);
+}
+
+// "Currently seven degrees with rain. Today between three and nine degrees
+// with showers." Today is now and the rest of the day, its temperatures
+// those of the whole day; tomorrow is the day.
+static Result weather(const Action &a)
+{
+	bool tomorrow = arg(a, "day") == "tomorrow";
+	std::string about = arg(a, "about");
+	time_t now = wall_now();
+	double latitude, longitude;
+	std::string body;
+	Weather w;
+	Reply r = reply();
+
+	if (!clock_ok())
+		return fail("no_clock", P_NO_CLOCK);
+	if (!place(&latitude, &longitude))
+		return fail("no_place", P_NO_PLACE);
+	if (capture({ "wget", "-q", "-T", "4", "-O", "-", weather_url(latitude, longitude) }, 4, &body) ||
+	    !parse_weather(body, &w))
+		return fail("no_weather", P_NO_WEATHER);
+	time_t from = at_local(now, tomorrow, 0, 0), to = at_local(now, tomorrow + 1, 0, 0);
+	DayWeather d = day_weather(w, from, to, tomorrow ? from : now);
+	Phrase day = tomorrow ? P_TOMORROW : P_TODAY;
+	bool sky = about != "temperature", current = !tomorrow && !std::isnan(w.temperature);
+
+	if (about == "rain") {
+		if (d.rain < 0)
+			return fail("no_weather", P_NO_WEATHER);
+		return done(r.p(day).p(P_RAIN_CHANCE).number(d.rain).p(P_PERCENT));
+	}
+	if (!current && !d.temperatures)
+		return fail("no_weather", P_NO_WEATHER);
+	if (current) {
+		int c = condition_of(w.code);
+
+		r.p(P_NOW).degrees((int)lrint(w.temperature));
+		if (sky && c >= 0)
+			r.p(P_WITH).p((Phrase)(P_CLEAR + c));
+		r.end();
+	}
+	if (d.temperatures) {
+		r.p(day).degrees(d.low, d.high);
+		if (sky && d.condition >= 0)
+			r.p(P_WITH).p((Phrase)(P_CLEAR + d.condition));
+	}
+	return done(r);
+}
+
 // The actions: what the grammar's commands are carried out with and, later,
 // the tools a language model is given (-S prints them for that). Arguments
 // are checked against this table before an action runs.
@@ -1036,6 +1203,12 @@ static const Tool TOOLS[] = {
 	{ "alarm_list", "Say the alarms that are set.", {}, alarm_list },
 	{ "time_get", "Say the time.", {}, time_get },
 	{ "date_get", "Say today's weekday and date.", {}, date_get },
+	{ "weather", "Say the weather forecast for the place set on this speaker (no other place), "
+		     "from Open-Meteo: today (now and the rest of the day) or tomorrow.",
+	  { { "day", ENUM, 0, 0, "today|tomorrow", false, "default today" },
+	    { "about", ENUM, 0, 0, "all|rain|temperature", false,
+	      "all (default): temperatures and conditions; rain: the chance of rain; temperature: "
+	      "temperatures only" } }, weather },
 };
 
 static bool one_of(const std::string &value, const char *values)
@@ -1338,6 +1511,19 @@ static void handle(const std::string &line)
 			tm.tm_isdst = -1;
 			test_wall = mktime(&tm) - test_mono;
 		}
+	} else if (test_mode && !line.compare(0, 6, "!place")) {
+		char lat[32] = "", lon[32] = "";
+
+		if (sscanf(line.c_str() + 6, "%31s %31s", lat, lon) != 2)
+			*lat = *lon = 0;
+		test_latitude = lat;
+		test_longitude = lon;
+	} else if (test_mode && !line.compare(0, 6, "!fetch")) {
+		test_fetch = line.size() > 7 ? line.substr(7) : "";
+	} else if (test_mode && !line.compare(0, 5, "!wmo ")) {
+		int code = atoi(line.c_str() + 5), c = condition_of(code);
+
+		printf("wmo %d %s\n", code, c < 0 ? "none" : CONDITION_NAMES[c]);
 	} else if (test_mode && line == "!state") {
 		printf("state %s\n", state().c_str());
 	} else if (test_mode && !line.compare(0, 8, "!action ")) {

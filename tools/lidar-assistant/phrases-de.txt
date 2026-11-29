@@ -47,6 +47,24 @@ Nächster Titel
 Vorheriger Titel
 Das hat nicht geklappt
 Das geht nicht
+Aktuell
+bei
+zwischen
+Grad
+minus
+liegt die Regenwahrscheinlichkeit bei
+Prozent
+Leg zuerst in der Weboberfläche den Ort für das Wetter fest
+Ich kann das Wetter gerade nicht abrufen
+klarem Himmel
+leicht bewölktem Himmel
+bedecktem Himmel
+Nebel
+Nieselregen
+Regen
+Schnee
+Schauern
+Gewitter
 Montag
 Dienstag
 Mittwoch
@@ -128,6 +146,7 @@ achtundfünfzig
 neunundfünfzig
 ein
 eine
+einem
 erste
 zweite
 dritte
@@ -159,3 +178,8 @@ achtundzwanzigste
 neunundzwanzigste
 dreißigste
 einunddreißigste
+sechzig
+siebzig
+achtzig
+neunzig
+hundert

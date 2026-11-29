@@ -1,5 +1,6 @@
 !state
 what time is it
+what's the weather
 set an alarm for seven
 !clock 2026-11-22 18:00
 what time is it
@@ -63,3 +64,25 @@ play some jazz
 how much time is left
 say "hello" to bob
 !state
+!clock 2026-11-29 09:15
+what's the weather
+!place 52.52 13.41
+!fetch
+what's the weather
+!fetch weather-error.json
+what's the weather
+!fetch weather-berlin.json
+what's the weather like today
+how's the weather tomorrow
+will it rain
+is it going to rain tomorrow
+how warm is it outside
+how cold will it be tomorrow
+!action weather day=yesterday
+!action weather about=temperature
+!fetch weather-frost.json
+what's the temperature
+what's the weather
+do i need an umbrella
+!place 91 0
+what's the weather

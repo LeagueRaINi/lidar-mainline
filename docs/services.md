@@ -72,7 +72,7 @@ lidar-feature reset telnet         # back to the default (off)
 | `zigbee` | extra | off | Zigbee coordinator for Home Assistant (ZHA) on TCP port 6638 ([Zigbee and Thread](#zigbee-and-thread)); runs alongside `thread` on the same radio |
 | `thread` | extra | off | Thread border router for Home Assistant, REST API on port 8081 ([Zigbee and Thread](#zigbee-and-thread)); runs alongside `zigbee` on the same radio |
 | `visualizer` | extra | off | sound display on the LED ring ([Sound display](audio.md#sound-display)) |
-| `assistant` | extra | off | voice assistant core: timers, alarms, volume, music, time and date by typed command ([Assistant](voice.md#assistant)) |
+| `assistant` | extra | off | voice assistant core: timers, alarms, volume, music, time, date and the weather by typed command ([Assistant](voice.md#assistant)) |
 | `voice` | extra | off | wake word "Hey Jarvis" with the beamformer, direction on the ring, a chime; about one CPU core ([Wake word](voice.md#wake-word)) |
 
 ## Settings
@@ -137,11 +137,17 @@ lidar-feature pending                     # what still waits for a reboot
 | `voice voice_de` | `thorsten` | `thorsten`, `eva_k` | German voice: natural and slower, or smaller and about twice as fast; installed by `lidar-models` |
 | `voice sensitivity` | `medium` | `low`, `medium`, `high` | how readily the wake word triggers: `low` misses more, `high` triggers more often by mistake |
 | `voice api_key` | unset | 16-200 printable ASCII characters, no spaces | Claude API key of the voice assistant. Stored in plain text in `lidar.conf`, which only root can read; `lidar-feature settings` shows it as `(set)` |
+| `assistant latitude` | unset | -90 to 90, up to 6 decimals | latitude of the place the weather is for, in decimal degrees (north positive). The web interface finds it by name. Applies at once |
+| `assistant longitude` | unset | -180 to 180, up to 6 decimals | longitude of that place (east positive). Applies at once |
+| `assistant place` | unset | 1-48 bytes, no control characters | name of that place as the web interface shows it; the assistant neither says nor sends it |
 
 - `voice` is a group of settings without a service switch: it does not
   appear in `lidar-feature list`. The `assistant` service reads `voice
   language`, `timezone` and `ring_volume`; `lidar-wakeword` does not take
   its cutoff from `voice sensitivity` yet.
+- `assistant latitude` and `longitude` go to Open-Meteo (rounded to two
+  decimals, about 1 km) only when the assistant is asked about the weather,
+  never in the background ([Weather](voice.md#weather)).
 - `lidar-feature set <name> <key>` without a value reads it from standard
   input, which keeps a passphrase or key out of the process list. The web
   interface hands on setting values and the Wi-Fi passphrase that way.

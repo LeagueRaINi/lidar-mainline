@@ -2,6 +2,10 @@
 action time_get
 result {"action":"time_get","arguments":{},"ok":false,"code":"no_clock","say":"Ich kenne die Uhrzeit noch nicht."}
 say de Ich kenne die Uhrzeit noch nicht.
+> wie ist das wetter
+action weather
+result {"action":"weather","arguments":{},"ok":false,"code":"no_clock","say":"Ich kenne die Uhrzeit noch nicht."}
+say de Ich kenne die Uhrzeit noch nicht.
 > !clock 2026-11-22 18:00
 > wie spät ist es
 action time_get
@@ -148,3 +152,58 @@ say de Weiter geht's.
 > spiele jazz
 action unmatched
 unmatched spiele jazz
+> !clock 2026-11-29 09:15
+> !place 52.52 13.41
+> !fetch
+> wie ist das wetter
+action weather
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{},"ok":false,"code":"no_weather","say":"Ich kann das Wetter gerade nicht abrufen."}
+say de Ich kann das Wetter gerade nicht abrufen.
+> !fetch weather-berlin.json
+> wie ist das wetter heute
+action weather day=today
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"day":"today"},"ok":true,"code":"ok","say":"Aktuell sieben Grad bei bedecktem Himmel. Heute zwischen zwei und acht Grad bei Regen."}
+say de Aktuell sieben Grad bei bedecktem Himmel. Heute zwischen zwei und acht Grad bei Regen.
+> wie wird das wetter morgen
+action weather day=tomorrow
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"day":"tomorrow"},"ok":true,"code":"ok","say":"Morgen zwischen minus drei und zwei Grad bei Schnee."}
+say de Morgen zwischen minus drei und zwei Grad bei Schnee.
+> regnet es heute
+action weather about=rain day=today
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"rain","day":"today"},"ok":true,"code":"ok","say":"Heute liegt die Regenwahrscheinlichkeit bei sechzig Prozent."}
+say de Heute liegt die Regenwahrscheinlichkeit bei sechzig Prozent.
+> wird es morgen regnen
+action weather about=rain day=tomorrow
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"rain","day":"tomorrow"},"ok":true,"code":"ok","say":"Morgen liegt die Regenwahrscheinlichkeit bei achtzig Prozent."}
+say de Morgen liegt die Regenwahrscheinlichkeit bei achtzig Prozent.
+> wie warm ist es draußen
+action weather about=temperature
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"temperature"},"ok":true,"code":"ok","say":"Aktuell sieben Grad. Heute zwischen zwei und acht Grad."}
+say de Aktuell sieben Grad. Heute zwischen zwei und acht Grad.
+> wie kalt wird es morgen
+action weather about=temperature day=tomorrow
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"temperature","day":"tomorrow"},"ok":true,"code":"ok","say":"Morgen zwischen minus drei und zwei Grad."}
+say de Morgen zwischen minus drei und zwei Grad.
+> !fetch weather-frost.json
+> wie viel grad sind es
+action weather about=temperature
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"temperature"},"ok":true,"code":"ok","say":"Aktuell minus ein Grad. Heute zwischen minus einem und einem Grad."}
+say de Aktuell minus ein Grad. Heute zwischen minus einem und einem Grad.
+> wie ist das wetter
+action weather
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{},"ok":true,"code":"ok","say":"Aktuell minus ein Grad bei Schnee. Heute zwischen minus einem und einem Grad bei Schnee."}
+say de Aktuell minus ein Grad bei Schnee. Heute zwischen minus einem und einem Grad bei Schnee.
+> !place
+> wie ist das wetter
+action weather
+result {"action":"weather","arguments":{},"ok":false,"code":"no_place","say":"Leg zuerst in der Weboberfläche den Ort für das Wetter fest."}
+say de Leg zuerst in der Weboberfläche den Ort für das Wetter fest.

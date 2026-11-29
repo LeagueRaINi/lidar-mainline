@@ -66,6 +66,28 @@ say.next = Next track
 say.previous = Previous track
 say.failed = That did not work
 say.bad_args = I can't do that
+# "Currently seven degrees with rain. Today between three and nine degrees
+# with showers." "Tomorrow the chance of rain is sixty percent."
+say.now = Currently
+say.with = with
+say.between = between
+say.degree = degree
+say.degrees = degrees
+say.minus = minus
+say.rain_chance = the chance of rain is
+say.percent = percent
+say.no_place = Set the place for the weather in the web interface first
+say.no_weather = I can't get the weather right now
+# the weather, after "with"
+say.clear = clear skies
+say.partly_cloudy = some clouds
+say.cloudy = overcast skies
+say.fog = fog
+say.drizzle = drizzle
+say.rain = rain
+say.snow = snow
+say.showers = showers
+say.thunderstorm = thunderstorms
 say.monday = Monday
 say.tuesday = Tuesday
 say.wednesday = Wednesday
@@ -134,3 +156,10 @@ words.next = next skip forward
 words.pause = pause stop halt hold
 words.resume = resume continue unpause play playing carry
 words.media_filler = music song songs track playback title tune go keep
+
+# "what's the weather tomorrow", "will it rain", "how warm is it"
+words.weather = weather forecast
+words.weather_rain = rain raining rainy umbrella
+words.weather_temp = warm cold hot chilly temperature degrees
+words.weather_filler = what whats how hows like be going gonna get need take should outside
+words.weather_filler = out tonight later report expected tell many

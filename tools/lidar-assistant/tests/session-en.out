@@ -4,6 +4,10 @@ state {"language":"en","clock":false,"uptime":0,"ringing":[],"timers":[],"alarms
 action time_get
 result {"action":"time_get","arguments":{},"ok":false,"code":"no_clock","say":"I don't know the time yet."}
 say en I don't know the time yet.
+> what's the weather
+action weather
+result {"action":"weather","arguments":{},"ok":false,"code":"no_clock","say":"I don't know the time yet."}
+say en I don't know the time yet.
 > set an alarm for seven
 action alarm_set h12=1 hour=7 minute=0
 result {"action":"alarm_set","arguments":{"h12":"1","hour":"7","minute":"0"},"ok":false,"code":"no_clock","say":"I don't know the time yet."}
@@ -73,7 +77,7 @@ say en Timer set for one hour and five minutes.
 > !advance 420
 ring start
 > !state
-state {"language":"en","clock":true,"uptime":720,"ringing":[{"kind":"timer","name":"pizza"}],"timers":[{"name":"","seconds":3900,"ends":4200,"remaining":3480}],"alarms":[],"last":{"seq":16,"uptime":300,"text":"set a timer for one hour and five minutes","action":"timer_set","ok":true,"say":"Timer set for one hour and five minutes."}}
+state {"language":"en","clock":true,"uptime":720,"ringing":[{"kind":"timer","name":"pizza"}],"timers":[{"name":"","seconds":3900,"ends":4200,"remaining":3480}],"alarms":[],"last":{"seq":17,"uptime":300,"text":"set a timer for one hour and five minutes","action":"timer_set","ok":true,"say":"Timer set for one hour and five minutes."}}
 > stop the timer
 action timer_cancel
 ring stop
@@ -139,11 +143,11 @@ action alarm_list
 result {"action":"alarm_list","arguments":{},"ok":true,"code":"ok","say":"Alarm at seven PM today. Alarm at six AM on weekdays. Alarm at six AM every Monday and Wednesday. Alarm at seven thirty AM tomorrow. Alarm at nine AM on weekends."}
 say en Alarm at seven PM today. Alarm at six AM on weekdays. Alarm at six AM every Monday and Wednesday. Alarm at seven thirty AM tomorrow. Alarm at nine AM on weekends.
 > !state
-state {"language":"en","clock":true,"uptime":1510,"ringing":[],"timers":[],"alarms":[{"id":1,"hour":19,"minute":0,"repeat":[],"next":1795370400},{"id":3,"hour":6,"minute":0,"repeat":["mon","tue","wed","thu","fri"],"next":1795410000},{"id":5,"hour":6,"minute":0,"repeat":["mon","wed"],"next":1795410000},{"id":2,"hour":7,"minute":30,"repeat":[],"next":1795415400},{"id":4,"hour":9,"minute":0,"repeat":["sat","sun"],"next":1795852800}],"last":{"seq":31,"uptime":1510,"text":"what alarms do i have","action":"alarm_list","ok":true,"say":"Alarm at seven PM today. Alarm at six AM on weekdays. Alarm at six AM every Monday and Wednesday. Alarm at seven thirty AM tomorrow. Alarm at nine AM on weekends."}}
+state {"language":"en","clock":true,"uptime":1510,"ringing":[],"timers":[],"alarms":[{"id":1,"hour":19,"minute":0,"repeat":[],"next":1795370400},{"id":3,"hour":6,"minute":0,"repeat":["mon","tue","wed","thu","fri"],"next":1795410000},{"id":5,"hour":6,"minute":0,"repeat":["mon","wed"],"next":1795410000},{"id":2,"hour":7,"minute":30,"repeat":[],"next":1795415400},{"id":4,"hour":9,"minute":0,"repeat":["sat","sun"],"next":1795852800}],"last":{"seq":32,"uptime":1510,"text":"what alarms do i have","action":"alarm_list","ok":true,"say":"Alarm at seven PM today. Alarm at six AM on weekdays. Alarm at six AM every Monday and Wednesday. Alarm at seven thirty AM tomorrow. Alarm at nine AM on weekends."}}
 > !advance 2100
 ring start
 > !state
-state {"language":"en","clock":true,"uptime":3610,"ringing":[{"kind":"alarm","hour":19,"minute":0}],"timers":[],"alarms":[{"id":3,"hour":6,"minute":0,"repeat":["mon","tue","wed","thu","fri"],"next":1795410000},{"id":5,"hour":6,"minute":0,"repeat":["mon","wed"],"next":1795410000},{"id":2,"hour":7,"minute":30,"repeat":[],"next":1795415400},{"id":4,"hour":9,"minute":0,"repeat":["sat","sun"],"next":1795852800}],"last":{"seq":31,"uptime":1510,"text":"what alarms do i have","action":"alarm_list","ok":true,"say":"Alarm at seven PM today. Alarm at six AM on weekdays. Alarm at six AM every Monday and Wednesday. Alarm at seven thirty AM tomorrow. Alarm at nine AM on weekends."}}
+state {"language":"en","clock":true,"uptime":3610,"ringing":[{"kind":"alarm","hour":19,"minute":0}],"timers":[],"alarms":[{"id":3,"hour":6,"minute":0,"repeat":["mon","tue","wed","thu","fri"],"next":1795410000},{"id":5,"hour":6,"minute":0,"repeat":["mon","wed"],"next":1795410000},{"id":2,"hour":7,"minute":30,"repeat":[],"next":1795415400},{"id":4,"hour":9,"minute":0,"repeat":["sat","sun"],"next":1795852800}],"last":{"seq":32,"uptime":1510,"text":"what alarms do i have","action":"alarm_list","ok":true,"say":"Alarm at seven PM today. Alarm at six AM on weekdays. Alarm at six AM every Monday and Wednesday. Alarm at seven thirty AM tomorrow. Alarm at nine AM on weekends."}}
 > !stop
 ring stop
 > cancel the seven thirty alarm
@@ -230,4 +234,81 @@ say en Tea timer one minute and one second left.
 action unmatched
 unmatched say "hello" to bob
 > !state
-state {"language":"en","clock":true,"uptime":39610,"ringing":[],"timers":[{"name":"Tea","seconds":61,"ends":39671,"remaining":61}],"alarms":[{"id":1,"hour":7,"minute":5,"repeat":["sat"],"next":1795845900}],"last":{"seq":47,"uptime":39610,"text":"say \"hello\" to bob","action":"unmatched","ok":false,"say":""}}
+state {"language":"en","clock":true,"uptime":39610,"ringing":[],"timers":[{"name":"Tea","seconds":61,"ends":39671,"remaining":61}],"alarms":[{"id":1,"hour":7,"minute":5,"repeat":["sat"],"next":1795845900}],"last":{"seq":48,"uptime":39610,"text":"say \"hello\" to bob","action":"unmatched","ok":false,"say":""}}
+> !clock 2026-11-29 09:15
+> what's the weather
+action weather
+result {"action":"weather","arguments":{},"ok":false,"code":"no_place","say":"Set the place for the weather in the web interface first."}
+say en Set the place for the weather in the web interface first.
+> !place 52.52 13.41
+> !fetch
+> what's the weather
+action weather
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{},"ok":false,"code":"no_weather","say":"I can't get the weather right now."}
+say en I can't get the weather right now.
+> !fetch weather-error.json
+> what's the weather
+action weather
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{},"ok":false,"code":"no_weather","say":"I can't get the weather right now."}
+say en I can't get the weather right now.
+> !fetch weather-berlin.json
+> what's the weather like today
+action weather day=today
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"day":"today"},"ok":true,"code":"ok","say":"Currently seven degrees with overcast skies. Today between two and eight degrees with rain."}
+say en Currently seven degrees with overcast skies. Today between two and eight degrees with rain.
+> how's the weather tomorrow
+action weather day=tomorrow
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"day":"tomorrow"},"ok":true,"code":"ok","say":"Tomorrow between minus three and two degrees with snow."}
+say en Tomorrow between minus three and two degrees with snow.
+> will it rain
+action weather about=rain
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"rain"},"ok":true,"code":"ok","say":"Today the chance of rain is sixty percent."}
+say en Today the chance of rain is sixty percent.
+> is it going to rain tomorrow
+action weather about=rain day=tomorrow
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"rain","day":"tomorrow"},"ok":true,"code":"ok","say":"Tomorrow the chance of rain is eighty percent."}
+say en Tomorrow the chance of rain is eighty percent.
+> how warm is it outside
+action weather about=temperature
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"temperature"},"ok":true,"code":"ok","say":"Currently seven degrees. Today between two and eight degrees."}
+say en Currently seven degrees. Today between two and eight degrees.
+> how cold will it be tomorrow
+action weather about=temperature day=tomorrow
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"temperature","day":"tomorrow"},"ok":true,"code":"ok","say":"Tomorrow between minus three and two degrees."}
+say en Tomorrow between minus three and two degrees.
+> !action weather day=yesterday
+result {"action":"weather","arguments":{"day":"yesterday"},"ok":false,"code":"bad_arguments","say":"I can't do that."}
+say en I can't do that.
+> !action weather about=temperature
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"temperature"},"ok":true,"code":"ok","say":"Currently seven degrees. Today between two and eight degrees."}
+say en Currently seven degrees. Today between two and eight degrees.
+> !fetch weather-frost.json
+> what's the temperature
+action weather about=temperature
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"temperature"},"ok":true,"code":"ok","say":"Currently minus one degree. Today between minus one and one degree."}
+say en Currently minus one degree. Today between minus one and one degree.
+> what's the weather
+action weather
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{},"ok":true,"code":"ok","say":"Currently minus one degree with snow. Today between minus one and one degree with snow."}
+say en Currently minus one degree with snow. Today between minus one and one degree with snow.
+> do i need an umbrella
+action weather about=rain
+run wget -q -T 4 -O - https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&temperature_unit=celsius&timeformat=unixtime&past_days=1&forecast_days=3
+result {"action":"weather","arguments":{"about":"rain"},"ok":false,"code":"no_weather","say":"I can't get the weather right now."}
+say en I can't get the weather right now.
+> !place 91 0
+> what's the weather
+action weather
+result {"action":"weather","arguments":{},"ok":false,"code":"no_place","say":"Set the place for the weather in the web interface first."}
+say en Set the place for the weather in the web interface first.

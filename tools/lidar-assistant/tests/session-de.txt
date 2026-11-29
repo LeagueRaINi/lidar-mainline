@@ -1,4 +1,5 @@
 wie spät ist es
+wie ist das wetter
 !clock 2026-11-22 18:00
 wie spät ist es
 welcher tag ist heute
@@ -36,3 +37,19 @@ lösche alle wecker
 nächstes lied
 weiter
 spiele jazz
+!clock 2026-11-29 09:15
+!place 52.52 13.41
+!fetch
+wie ist das wetter
+!fetch weather-berlin.json
+wie ist das wetter heute
+wie wird das wetter morgen
+regnet es heute
+wird es morgen regnen
+wie warm ist es draußen
+wie kalt wird es morgen
+!fetch weather-frost.json
+wie viel grad sind es
+wie ist das wetter
+!place
+wie ist das wetter

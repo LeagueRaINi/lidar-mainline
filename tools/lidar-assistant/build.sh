@@ -17,8 +17,11 @@
 # The tests:
 #   tests/utterances.txt  what the grammar makes of utterances, both languages
 #   tests/session-*.txt   whole sessions in test mode (-t): actions, answers,
-#                         timers and alarms on a clock the session moves;
+#                         timers and alarms on a clock the session moves, the
+#                         weather from tests/weather-*.json (written after
+#                         Open-Meteo's documented answer; no network);
 #                         tests/session-*.out is the output they have to give
+#   tests/weather-codes.txt  the condition each WMO weather code is said as
 #   phrases-*.txt         every phrase and number word the answers are made
 #                         of, for the text-to-speech cache; has to match -P
 #   and the daemon for a few seconds: a timer set through the FIFO rings
@@ -37,21 +40,22 @@ if [ -n "$SYSROOT" ]; then
 fi
 mkdir -p "$OUT"
 "${CXX[@]}" -std=c++17 -O2 -Wall -Wextra -s -o "$OUT/lidar-assistant" \
-	"$HERE/lidar-assistant.cc" "$HERE/grammar.cc" "$HERE/speech.cc"
+	"$HERE/lidar-assistant.cc" "$HERE/grammar.cc" "$HERE/speech.cc" "$HERE/weather.cc" -lcjson
 [ $MODE = build ] && exit 0
 
-BIN="$OUT/lidar-assistant"
+BIN=$(cd "$OUT" && pwd)/lidar-assistant
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 fail=0
 
-# Sessions run in a fixed time zone, with a volume state to read
+# Sessions run in a fixed time zone, with a volume state to read, in tests/
+# (where "!fetch" finds its files)
 session() { # language
 	rm -rf "$TMP/run" "$TMP/data"
 	mkdir -p "$TMP/run"
 	echo "60 0 127" > "$TMP/run/lidar-volume.state"
-	TZ=CET-1CEST,M3.5.0,M10.5.0/3 "$BIN" -t -l "$1" -L "$HERE/lang" -d "$TMP/data" -r "$TMP/run" \
-		< "$HERE/tests/session-$1.txt"
+	(cd "$HERE/tests" && TZ=CET-1CEST,M3.5.0,M10.5.0/3 "$BIN" -t -l "$1" -L "$HERE/lang" \
+		-d "$TMP/data" -r "$TMP/run" < "session-$1.txt")
 }
 
 for l in en de; do
@@ -73,6 +77,13 @@ for l in en de; do
 		{ echo "FAIL phrases-$l.txt"; fail=1; }
 done
 [ $MODE = expect ] && exit 0
+
+# the weather: the condition each WMO code is said as
+awk -F ' [|] ' '/^[0-9]/ { print "!wmo " $1 }' "$HERE/tests/weather-codes.txt" |
+	"$BIN" -t -n -L "$HERE/lang" > "$TMP/got"
+awk -F ' [|] ' '/^[0-9]/ { print "wmo " $1 " " $2 }' "$HERE/tests/weather-codes.txt" |
+	diff -u - "$TMP/got" > "$TMP/wmo" && echo "weather: $(wc -l < "$TMP/got") WMO codes" ||
+	{ cat "$TMP/wmo"; echo "FAIL tests/weather-codes.txt"; fail=1; }
 
 # the actions are valid JSON, the chime rises and does not clip
 "$BIN" -S | python3 -c 'import json, sys; print("actions:", len(json.load(sys.stdin)))' || fail=1

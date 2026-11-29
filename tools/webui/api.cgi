@@ -508,8 +508,8 @@ last_seq() {
 
 # body: one line for the assistant, as if it had been spoken. Written to its
 # FIFO (opened read-write: never blocks, even if nobody reads), then its
-# state is awaited for up to 3 s: "answered" says whether "last" there is
-# the answer to this line.
+# state is awaited for up to 6 s (the weather can take a few): "answered"
+# says whether "last" there is the answer to this line.
 assistant_say() {
 	body_len 1200	# 300 characters, each up to 4 bytes of UTF-8
 	t=$(head -c "$len" | tr -d '\000-\037\177')
@@ -520,7 +520,7 @@ assistant_say() {
 	last_seq; was=$seq
 	printf '%s\n' "$t" 1<> /run/lidar-assistant.fifo
 	a=false; n=0
-	while [ $n -lt 30 ]; do
+	while [ $n -lt 60 ]; do
 		sleep 0.1
 		last_seq
 		[ "$seq" = "$was" ] || { a=true; break; }

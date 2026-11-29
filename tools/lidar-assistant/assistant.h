@@ -46,6 +46,11 @@ enum Phrase {
 	P_TODAY, P_TOMORROW, P_ON_DAY, P_EVERY, P_EVERY_DAY, P_WEEKDAYS,
 	P_WEEKENDS, P_AND, P_OH, P_AM, P_PM, P_UHR,
 	P_PAUSED, P_RESUMED, P_NEXT, P_PREVIOUS, P_FAILED, P_BAD_ARGS,
+	P_NOW, P_WITH, P_BETWEEN, P_DEGREE, P_DEGREES, P_MINUS, P_RAIN_CHANCE, P_PERCENT,
+	P_NO_PLACE, P_NO_WEATHER,
+	// the weather conditions, in the order of enum Condition
+	P_CLEAR, P_PARTLY_CLOUDY, P_CLOUDY, P_FOG, P_DRIZZLE, P_RAIN, P_SNOW, P_SHOWERS,
+	P_THUNDERSTORM,
 	P_COUNT
 };
 
@@ -63,9 +68,49 @@ struct Reply {
 	Reply &duration(long seconds);		// "one hour and five minutes"
 	Reply &clock(int hour, int minute);	// "seven thirty AM", "sieben Uhr dreißig"
 	Reply &date(int weekday, int day, int month);	// month 0-11
+	Reply &degrees(int celsius);		// "minus one degree", "sieben Grad"
+	Reply &degrees(int low, int high);	// "between three and nine degrees"
 	Reply &end();				// end of the sentence
 	std::string text() const;
 };
 
 // Every fixed phrase and number word a Reply can hold, one per line
 void list_phrases(Lang lang, FILE *out);
+
+// The weather (weather.cc): what Open-Meteo's forecast API answers, hour by
+// hour, and what is said of it. Conditions group the WMO weather codes.
+enum Condition {
+	C_CLEAR, C_PARTLY_CLOUDY, C_CLOUDY, C_FOG, C_DRIZZLE, C_RAIN, C_SNOW, C_SHOWERS,
+	C_THUNDERSTORM, C_COUNT
+};
+extern const char *const CONDITION_NAMES[C_COUNT];	// "partly_cloudy"
+int condition_of(int wmo);	// -1: a code it does not know
+
+struct Weather {
+	struct Hour {
+		long long time;		// Unix time, on the hour
+		double temperature;	// °C at that time; NAN: not given
+		int rain;		// precipitation probability in percent of the
+					// hour before that time; -1: not given
+		int code;		// WMO weather code; -1: not given
+	};
+	double temperature;	// now; NAN: not given
+	int code = -1;		// now
+	std::vector<Hour> hours;
+};
+// The request for the forecast at a place, and its answer; false: the
+// answer is not one
+std::string weather_url(double latitude, double longitude);
+bool parse_weather(const std::string &json, Weather *w);
+
+// The weather of the times in [from, to): temperatures of all of them, the
+// condition of those whose hour ends after rest; the chance of rain of the
+// hours that end in (from, to] and after rest
+struct DayWeather {
+	int hours = 0;			// how many there are
+	bool temperatures = false;	// low and high are given
+	int low = 0, high = 0;		// °C, rounded
+	int rain = -1;			// highest chance of rain, percent to the 10; -1: not given
+	int condition = -1;		// Condition; -1: not given
+};
+DayWeather day_weather(const Weather &w, long long from, long long to, long long rest);

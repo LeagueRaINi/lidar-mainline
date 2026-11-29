@@ -93,8 +93,9 @@ a sysroot builds the detector for the build host, to try it on recordings.
 said as text, one utterance per line on `/run/lidar-assistant.fifo`, and
 carries it out: volume and speaker mute (`lidar-volume`), named timers,
 alarms (once, on a weekday, weekdays, weekends or every day), time and
-date, pause, resume, next and previous (`lidar-bluetooth media`, also the
-web player), and "stop" for whatever rings or plays. English or German
+date, the weather today and tomorrow (see Weather), pause, resume, next
+and previous (`lidar-bluetooth media`, also the web player), and "stop" for
+whatever rings or plays. English or German
 (`voice language`); the phrases it answers with and the words it listens
 for are in `/usr/share/lidar/assistant/<language>.txt`. What is said after
 the wake word comes from `lidar-stt` (see Speech recognition); answers are
@@ -132,6 +133,54 @@ Claude).
   a timer rang and stopped at a button press. Not yet: an alarm actually
   ringing at its time, media control against a phone.
 
+## Weather
+
+"What's the weather (tomorrow)", "will it rain", "how warm is it", "wie
+wird das Wetter morgen", "regnet es heute", "wie warm ist es draußen": the
+assistant asks [Open-Meteo](https://open-meteo.com/) (no key) for the
+forecast at the place in `assistant latitude` and `longitude`, which the
+web interface finds by name (Voice, or the setup's voice step).
+
+- **Answers**, from cached phrase pieces: "Currently seven degrees with
+  overcast skies. Today between two and eight degrees with rain.",
+  "Tomorrow the chance of rain is eighty percent.", "Morgen zwischen minus
+  drei und zwei Grad bei Schnee." Today is now and the rest of the day (its
+  lowest and highest temperature are the whole day's), tomorrow is the
+  day, both in `voice timezone`. The condition groups the WMO weather codes
+  into clear, partly cloudy, cloudy, fog, drizzle, rain, snow, showers and
+  thunderstorm: a thunderstorm at any hour, else the rain, snow or showers
+  of most hours, else the sky of most hours. The chance of rain is the
+  highest of the hours, to the 10 %. Metric: °C.
+- **Privacy:** the coordinates, rounded to two decimals (about 1 km), go to
+  `api.open-meteo.com` only when someone asks about the weather; nothing is
+  fetched ahead or in the background. The place's name stays on the Echo.
+  The search for a place goes from the browser to Open-Meteo's geocoding,
+  not through the Echo.
+- **Request:** `wget` (busybox, HTTPS through Alpine's `ssl_client`, the
+  certificate checked) with 4 s at most, hourly temperature, chance of rain
+  and weather code from yesterday to the day after tomorrow as Unix times,
+  so the days are those of `voice timezone`. The assistant waits for it
+  meanwhile (a timer due in those seconds rings after it). No clock from
+  the network, no place, no network, a timeout or an answer that is no
+  forecast: a short spoken error.
+- Claude has it as the `weather` tool (`day`: `today` or `tomorrow`;
+  `about`: `all`, `rain` or `temperature`), for questions the grammar does
+  not take; only for this place, not elsewhere.
+- **Phrase pieces** (`lang/*.txt`, `say.now` to `say.thunderstorm`, the
+  number words sixty, seventy, eighty, ninety and a hundred, and German
+  "einem") are new since the voice caches of earlier releases: until those
+  are made again with `tools/mk-voicecache.sh`, `lidar-tts` prepares them
+  on the Echo.
+- Weather data and place search by [Open-Meteo.com](https://open-meteo.com/),
+  place names from [GeoNames](https://www.geonames.org/), both under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Tested on a PC with answers written after Open-Meteo's documentation
+  (`tools/lidar-assistant/tests/weather-*.json`), and on the Echo against
+  the real API: busybox `wget` fetched the forecast for Berlin in 0.28 s,
+  and it was answered in English ("Currently minus one degree with
+  overcast skies. Today between minus one and two degrees with rain.") and
+  German.
+
 ## Claude
 
 What the assistant's grammar does not understand goes to Claude (Claude
@@ -145,11 +194,11 @@ pipe; never an argument or a log line) and the network.
   hook (`lidar-say`, see Speech output) as soon as it is complete. With a
   key it first says that it asks ("Moment, ich frage nach."); without one,
   that it did not understand, and once per boot where the key goes.
-- Claude can use the assistant's actions (`lidar-assistant -S`) as tools:
-  each call goes to `lidar-assistant` as `!tool <reply FIFO> <action>
-  <name>=<value>...` on its FIFO, is checked like any command and carried
-  out without being spoken; the result goes back to Claude. At most four
-  rounds of tools.
+- Claude can use the assistant's actions (`lidar-assistant -S`) as tools,
+  the weather among them: each call goes to `lidar-assistant` as `!tool
+  <reply FIFO> <action> <name>=<value>...` on its FIFO, is checked like any
+  command and carried out without being spoken; the result goes back to
+  Claude. At most four rounds of tools.
 - 5 s to connect, 20 s for the whole answer; no key, no network, an
   invalid key, rate limits and overload are said briefly. No memory of
   earlier questions.

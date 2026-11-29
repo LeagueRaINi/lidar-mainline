@@ -1145,9 +1145,10 @@ static std::string system_prompt(Lang l)
 		"misheard words; answer what was most likely meant. Always answer in ";
 	s += l == DE ? "German" : "English";
 	s += ". Use the tools for what the speaker itself can do (timers, alarms, volume, music, time "
-	     "and date); do not announce a tool call, answer briefly after its result. A tool result's "
-	     "\"say\" is the speaker's own answer to it. You have no internet access: for news, weather "
-	     "or other current information, say briefly that you cannot know it. ";
+	     "and date, the weather here today and tomorrow); do not announce a tool call, answer "
+	     "briefly after its result. A tool result's \"say\" is the speaker's own answer to it. You "
+	     "have no other internet access: for news, the weather elsewhere or later than tomorrow, or "
+	     "other current information, say briefly that you cannot know it. ";
 
 	time_t now = time(nullptr);
 	struct tm tm;

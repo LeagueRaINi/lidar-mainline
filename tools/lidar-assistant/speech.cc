@@ -7,6 +7,7 @@
 #include "assistant.h"
 
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <set>
 
@@ -24,6 +25,10 @@ static const char *const KEYS[] = {
 	"today", "tomorrow", "on_day", "every", "every_day", "weekdays",
 	"weekends", "and", "oh", "am", "pm", "uhr",
 	"paused", "resumed", "next", "previous", "failed", "bad_args",
+	"now", "with", "between", "degree", "degrees", "minus", "rain_chance", "percent",
+	"no_place", "no_weather",
+	"clear", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "snow", "showers",
+	"thunderstorm",
 	"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
 	"january", "february", "march", "april", "may", "june", "july", "august",
 	"september", "october", "november", "december",
@@ -84,8 +89,9 @@ bool load_language(const std::string &path, std::string *error)
 	return true;
 }
 
-// Number words 0-99; larger numbers do not occur (hours up to 24, minutes
-// and seconds up to 59, days up to 31) and would come out as digits.
+// Number words 0-100; larger numbers do not occur (hours up to 24, minutes
+// and seconds up to 59, days up to 31, temperatures, percent) and would come
+// out as digits.
 static const char *const EN_ONES[20] = {
 	"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
 	"eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
@@ -113,20 +119,23 @@ static const char *const DE_ORDINALS[13] = {
 	"neunte", "zehnte", "elfte", "zwölfte",
 };
 
-// German "one" before a noun: "ein Uhr", "eine Minute"
-enum One { EINS, EIN, EINE };
+// German "one" before a noun: "ein Uhr", "eine Minute", "zwischen null und
+// einem Grad"
+enum One { EINS, EIN, EINE, EINEM };
 
 static std::string cardinal(Lang lang, int n, One one = EINS)
 {
-	if (n < 0 || n > 99)
+	if (n < 0 || n > 100)
 		return std::to_string(n);
+	if (n == 100)
+		return lang == EN ? "one hundred" : "hundert";
 	if (lang == EN) {
 		if (n < 20)
 			return EN_ONES[n];
 		return std::string(EN_TENS[n / 10]) + (n % 10 ? std::string("-") + EN_ONES[n % 10] : "");
 	}
 	if (n == 1)
-		return one == EINS ? "eins" : one == EIN ? "ein" : "eine";
+		return one == EINS ? "eins" : one == EIN ? "ein" : one == EINE ? "eine" : "einem";
 	if (n < 20)
 		return DE_ONES[n];
 	if (n % 10 == 0)
@@ -211,6 +220,29 @@ Reply &Reply::date(int wday, int day, int month)
 	return p(P_DATE_THE).word(ordinal(DE, day)).word(texts[MONTH + month % 12]);
 }
 
+Reply &Reply::degrees(int celsius)
+{
+	if (celsius < 0)
+		p(P_MINUS);
+	word(cardinal(lang, std::abs(celsius), EIN));
+	return p(std::abs(celsius) == 1 ? P_DEGREE : P_DEGREES);
+}
+
+Reply &Reply::degrees(int low, int high)
+{
+	if (low == high)
+		return degrees(low);
+	// "between minus three and one degree", "zwischen minus einem und
+	// einem Grad" (both ends in the dative)
+	p(P_BETWEEN);
+	if (low < 0)
+		p(P_MINUS);
+	word(cardinal(lang, std::abs(low), EINEM)).p(P_AND);
+	if (high < 0)
+		p(P_MINUS);
+	return word(cardinal(lang, std::abs(high), EINEM)).p(std::abs(high) == 1 ? P_DEGREE : P_DEGREES);
+}
+
 // Parts joined by spaces; a sentence starts with a capital and ends with "."
 std::string Reply::text() const
 {
@@ -244,12 +276,15 @@ void list_phrases(Lang lang, FILE *out)
 
 	for (const std::string &text : texts)
 		put(text);
-	// volume levels, hours, minutes and seconds, with the German forms of
-	// "one" before a noun; days of the month
+	// volume levels, hours, minutes and seconds, temperatures, with the
+	// German forms of "one" before a noun; days of the month; percent
 	for (int i = 0; i < 60; i++)
 		put(cardinal(lang, i));
 	put(cardinal(lang, 1, EIN));
 	put(cardinal(lang, 1, EINE));
+	put(cardinal(lang, 1, EINEM));
 	for (int i = 1; i <= 31; i++)
 		put(ordinal(lang, i));
+	for (int i = 60; i <= 100; i += 10)
+		put(cardinal(lang, i));
 }

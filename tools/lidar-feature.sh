@@ -55,7 +55,7 @@ telnet extra 0 root shell without authentication on port 23 of the USB network
 zigbee extra 0 Zigbee coordinator: zigbeed on the multi-PAN EFR32 radio, EZSP over TCP port 6638 for Home Assistant (ZHA); runs alongside thread
 thread extra 0 Thread border router: otbr-agent on the multi-PAN EFR32 radio, REST API on port 8081 for Home Assistant; runs alongside zigbee
 visualizer extra 0 sound display on the LED ring: spectrum or level of whatever the speaker plays, below the displays of the ring service
-assistant extra 0 voice assistant: timers, alarms, volume, music, time and date (English or German), spoken after the wake word and answered aloud with a local Piper voice (needs the voice service and a speech model from lidar-models; recognition and voice keep about 370 MB of RAM), or as text on /run/lidar-assistant.fifo. Needs the volume service; alarms and the time need the clock from the network (wifi)
+assistant extra 0 voice assistant: timers, alarms, volume, music, time, date and the weather (English or German), spoken after the wake word and answered aloud with a local Piper voice (needs the voice service and a speech model from lidar-models; recognition and voice keep about 370 MB of RAM), or as text on /run/lidar-assistant.fifo. Needs the volume service; alarms and the time need the clock from the network (wifi), the weather also the place in the assistant settings
 voice extra 0 wake word: listens for "Hey Jarvis" with the beamformer on the seven microphones (lidar-wake), shows the direction on the LED ring and plays a chime; about one CPU core. Silent while the mics are muted
 '
 
@@ -66,8 +66,9 @@ voice extra 0 wake word: listens for "Hey Jarvis" with the beamformer on the sev
 # characters), label (1-48 bytes, no control characters), passphrase (8-63
 # printable ASCII characters, masked in "settings"), secret (16-200
 # printable ASCII characters without spaces, masked too), crypt (a
-# sha512-crypt hash as cryptpw prints it, "$6$<salt>$<hash>", masked too) or
-# tz (a POSIX TZ rule such as CET-1CEST,M3.5.0,M10.5.0/3).
+# sha512-crypt hash as cryptpw prints it, "$6$<salt>$<hash>", masked too),
+# tz (a POSIX TZ rule such as CET-1CEST,M3.5.0,M10.5.0/3), latitude or
+# longitude (decimal degrees, -90 to 90 or -180 to 180, up to 6 decimals).
 SETTINGS='
 telnet listen usb usb|any usb: accept connections on usb0 only; any: on every interface, Wi-Fi included
 wifi country - CC regulatory domain (ISO 3166 code), set with "iw reg set" after the driver loads
@@ -108,6 +109,9 @@ voice ring_volume 30 0-100 volume an alarm or timer rings at, at least, in perce
 voice voice_de thorsten thorsten|eva_k German voice: thorsten (natural, slower) or eva_k (smaller, about twice as fast); installed by lidar-models
 voice sensitivity medium low|medium|high how readily the wake word triggers: low misses more, high triggers more often by mistake
 voice api_key - secret Claude API key of the voice assistant, kept in plain text in lidar.conf (readable by root only) and never shown
+assistant latitude - latitude latitude of the place the weather is for, in decimal degrees (north positive); the web interface finds it by name. Sent to Open-Meteo (rounded to about 1 km) only when the assistant is asked about the weather
+assistant longitude - longitude longitude of that place, in decimal degrees (east positive)
+assistant place - label name of that place, as the web interface shows it; the assistant does not use it
 '
 
 default_of() {
@@ -259,6 +263,17 @@ valid() { # allowed value
 		case $2 in *[!A-Za-z0-9./\$]*) return 1 ;; esac
 		case $2 in '$6$'?*'$'?*) [ ${#2} -le 128 ] && return 0 ;; esac
 		;;
+	latitude | longitude)
+		# decimal degrees: no exponent, no "+", at most 3 + 6 digits
+		case $2 in
+		-?*) n=${2#-} ;;
+		*) n=$2 ;;
+		esac
+		case $n in '' | .* | *. | *.*.* | *[!0-9.]* | ????*.* | *.???????*) return 1 ;; esac
+		case $n in *.*) ;; ????*) return 1 ;; esac
+		max=90; [ "$1" = longitude ] && max=180
+		awk -v v="$2" -v m="$max" 'BEGIN { exit !((v + 0) >= -m && (v + 0) <= m) }' && return 0
+		;;
 	*)
 		case $2 in '' | *'|'*) return 1 ;; esac
 		case "|$1|" in *"|$2|"*) return 0 ;; esac
@@ -280,7 +295,7 @@ is_live() { # feature key
 	dsp.* | visualizer.style | aux.mode | speaker.* | ring.min_brightness | \
 	volume.sound | volume.ring | bluetooth.sound | bluetooth.pair_seconds | \
 	wifi.ssid | wifi.passphrase | voice.api_key | webui.auth* | webui.setup_done | \
-	webui.fireos_image_saved) return 0 ;;
+	webui.fireos_image_saved | assistant.*) return 0 ;;
 	esac
 	return 1
 }

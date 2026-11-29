@@ -54,6 +54,14 @@ give them: `en_US-kristin-medium` (dataset from LibriVox, public domain),
 themselves are not shipped: the Echo downloads them from
 rhasspy/piper-voices at a pinned revision.
 
+The assistant's weather answers are made from data the Echo fetches when
+asked: weather data by [Open-Meteo.com](https://open-meteo.com/), under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The web
+interface's place search uses Open-Meteo's geocoding API from the browser,
+with place names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
+The web interface credits both next to the place setting. Neither is
+shipped.
+
 Also downloaded at build time and shipped in the image: the MT7668 ROM patch
 `mediatek/mt7668pr2h.bin` from linux-firmware, under `LICENCE.mediatek`
 (redistributable for devices with MediaTek chipsets; text in

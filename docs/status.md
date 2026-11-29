@@ -37,7 +37,7 @@ hardware · 🛠️ planned · ➖ not planned. Details are under [Hardware stat
 | Ambient light sensor | ✅ | ✅ relative readings (no lux calibration) |
 | Temperature sensors | ✅ | ✅ |
 | **Software** | | |
-| Voice assistant | ✅ Alexa | 🧪 local, experimental: wake word (`lidar-wakeword` behind `lidar-voice`) with the talker direction on the ring, speech recognition (`lidar-stt`), the assistant core (`lidar-assistant`: timers, alarms, volume, music, time and date, English and German), spoken answers (`lidar-tts`, Piper voices) and Claude for the rest (`lidar-claude`, your API key); models downloaded on the Echo (`lidar-models`) |
+| Voice assistant | ✅ Alexa | 🧪 local, experimental: wake word (`lidar-wakeword` behind `lidar-voice`) with the talker direction on the ring, speech recognition (`lidar-stt`), the assistant core (`lidar-assistant`: timers, alarms, volume, music, time, date and the weather from Open-Meteo, English and German), spoken answers (`lidar-tts`, Piper voices) and Claude for the rest (`lidar-claude`, your API key); models downloaded on the Echo (`lidar-models`) |
 | Services, with settings | n/a | ✅ `lidar-feature`: core services on, extras off by default |
 | Alexa cloud services | ✅ | ➖ |
 | Kernel and U-Boot upstreaming | n/a | 🛠️ patch series drafted |

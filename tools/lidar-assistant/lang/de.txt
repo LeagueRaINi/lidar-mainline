@@ -66,6 +66,28 @@ say.next = Nächster Titel
 say.previous = Vorheriger Titel
 say.failed = Das hat nicht geklappt
 say.bad_args = Das geht nicht
+# "Aktuell sieben Grad bei Regen. Heute zwischen drei und neun Grad bei
+# Schauern." "Morgen liegt die Regenwahrscheinlichkeit bei sechzig Prozent."
+say.now = Aktuell
+say.with = bei
+say.between = zwischen
+say.degree = Grad
+say.degrees = Grad
+say.minus = minus
+say.rain_chance = liegt die Regenwahrscheinlichkeit bei
+say.percent = Prozent
+say.no_place = Leg zuerst in der Weboberfläche den Ort für das Wetter fest
+say.no_weather = Ich kann das Wetter gerade nicht abrufen
+# das Wetter, nach "bei"
+say.clear = klarem Himmel
+say.partly_cloudy = leicht bewölktem Himmel
+say.cloudy = bedecktem Himmel
+say.fog = Nebel
+say.drizzle = Nieselregen
+say.rain = Regen
+say.snow = Schnee
+say.showers = Schauern
+say.thunderstorm = Gewitter
 say.monday = Montag
 say.tuesday = Dienstag
 say.wednesday = Mittwoch
@@ -144,3 +166,10 @@ words.resume = weiter fortsetzen fortfahren weiterspielen weitermachen abspielen
 words.resume = spielen play
 words.media_filler = musik lied titel song wiedergabe stück track zum zur mach mache wieder
 words.media_filler = geht gehts springe spring
+
+# "wie wird das Wetter morgen", "regnet es heute", "wie warm ist es"
+words.weather = wetter wetterbericht wettervorhersage vorhersage
+words.weather_rain = regen regnet regnen regnets regenschirm schirm
+words.weather_temp = warm kalt heiß temperatur grad
+words.weather_filler = wie wird werden was sagt sagen sind hat draußen aktuell brauche brauch
+words.weather_filler = brauchen mitnehmen viel wieviel sag sage

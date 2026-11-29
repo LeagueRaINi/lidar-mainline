@@ -828,6 +828,7 @@ struct Vocab {
 	const char *time_filler, *date_filler;
 	const char *stop, *stop_filler;
 	const char *previous, *next, *pause, *resume, *media_filler;
+	const char *weather, *weather_rain, *weather_temp, *weather_filler;
 };
 
 const struct {
@@ -847,7 +848,9 @@ const struct {
 	{ "date_filler", &Vocab::date_filler }, { "stop", &Vocab::stop },
 	{ "stop_filler", &Vocab::stop_filler }, { "previous", &Vocab::previous },
 	{ "next", &Vocab::next }, { "pause", &Vocab::pause }, { "resume", &Vocab::resume },
-	{ "media_filler", &Vocab::media_filler },
+	{ "media_filler", &Vocab::media_filler }, { "weather", &Vocab::weather },
+	{ "weather_rain", &Vocab::weather_rain }, { "weather_temp", &Vocab::weather_temp },
+	{ "weather_filler", &Vocab::weather_filler },
 };
 const size_t LIST_COUNT = sizeof(LISTS) / sizeof(LISTS[0]);
 
@@ -1060,6 +1063,44 @@ bool media(Lang lang, const Vocab &v, P &p, Action &a)
 	return p.rest(v.filler, v.media_filler);
 }
 
+// "what's the weather tomorrow", "will it rain", "how warm is it": all, or
+// only the rain or the temperature, today (the default) or tomorrow
+bool weather(Lang lang, const Vocab &v, P &p, Action &a)
+{
+	bool rain = p.take(v.weather_rain), temperature = p.take(v.weather_temp);
+	bool today, tomorrow = false;
+
+	p.take(v.weather);
+	if (lang == EN) {
+		today = p.take("today|tonight");
+		tomorrow = p.take("tomorrow");
+	} else {
+		today = p.take("heute");
+		// "morgen" is tomorrow, but the morning after "am" and "heute";
+		// "morgen fruh" is tomorrow morning
+		for (size_t i = 0; i < p.t.size(); i++) {
+			if (!p.is(i, "morgen"))
+				continue;
+			p.use(i, i + 1);
+			if (i && in(p.t[i - 1].w, "am|heute")) {
+				today = true;
+			} else {
+				tomorrow = true;
+				if (p.is(i + 1, "fruh"))
+					p.use(i + 1, i + 2);
+			}
+		}
+	}
+	if (today && tomorrow)	// both: once each, a question for Claude
+		return false;
+	a.name = "weather";
+	if (rain != temperature)
+		a.args["about"] = rain ? "rain" : "temperature";
+	if (today || tomorrow)
+		a.args["day"] = today ? "today" : "tomorrow";
+	return p.rest(v.filler, v.weather_filler);
+}
+
 bool match(Lang lang, const Vocab &v, P &p, Action &a)
 {
 	// "how much time is left", "wie lange noch"
@@ -1073,6 +1114,8 @@ bool match(Lang lang, const Vocab &v, P &p, Action &a)
 		return volume(lang, v, p, a);
 	if (p.has(v.mute) || (lang == DE && p.has("ton") && p.has("aus|ab|an|ein")))
 		return mute(lang, v, p, a);
+	if (p.has(v.weather) || p.has(v.weather_rain) || p.has(v.weather_temp))
+		return weather(lang, v, p, a);
 
 	bool time, date;
 	if (lang == EN) {

@@ -30,16 +30,25 @@ Each service switch and each setting sits in the category it belongs to:
   silent and the aux input off) and a note on the TV stereo pair.
 - **Voice:** the `assistant` and `voice` services, wake word, sensitivity,
   language (and the German voice with German), the Claude API key
-  (write-only, with a test), the time zone (common ones by city, any other
-  as a POSIX TZ string) and the alarm volume. "Listening" draws the Echo
-  from above, five times a second while the view is open: Volume down at
-  the top, the microphone button on the right, Volume up at the bottom,
-  Action on the left, and around it the twelve beams of `lidar-voice` as
-  bars (how far each is over the noise), the one in use coloured; the ring
-  lights up towards a wake word when one is heard. "Type to the assistant"
-  sends a line as if it had been spoken and lists what was understood and
-  answered; below it, what rings, the timers with their time left and the
-  alarms.
+  (write-only, with a test), the place for the weather, the time zone
+  (common ones by city, any other as a POSIX TZ string) and the alarm
+  volume. "Weather" finds the place by name from the browser, through
+  Open-Meteo's geocoding (`geocoding-api.open-meteo.com`, results in the
+  page's language; the Echo is not asked), and a picked result is stored as
+  `assistant latitude` and `longitude` (4 decimals) and `assistant place`
+  (the name to show, at most 48 bytes); "Remove" unsets all three. The card
+  credits Open-Meteo.com (weather data and place search) and GeoNames (place
+  names), both CC BY 4.0, and says what goes where: the search
+  from the browser to Open-Meteo, and from the Echo only the coordinates,
+  rounded to about 1 km, when it is asked about the weather. "Listening"
+  draws the Echo from above, five times a second while the view is open:
+  Volume down at the top, the microphone button on the right, Volume up at
+  the bottom, Action on the left, and around it the twelve beams of
+  `lidar-voice` as bars (how far each is over the noise), the one in use
+  coloured; the ring lights up towards a wake word when one is heard.
+  "Type to the assistant" sends a line as if it had been spoken and lists
+  what was understood and answered; below it, what rings, the timers with
+  their time left and the alarms.
 - **Light ring:** the ring as it is lit, the `ring`, `visualizer` and
   `bootanim` services, brightness (`ring auto_brightness`,
   `min_brightness`), `visualizer style` and the volume arc (`volume ring`).
@@ -93,7 +102,8 @@ of `/run/lidar-voice.json`, `/run/lidar-wake.json`, `/run/lidar-stt.json`,
 `/run/lidar-tts.json` and `/run/lidar-assistant.json` (`null` for one that
 is not there), and `assistant_say` (POST, `application/octet-stream`, one
 line of at most 300 bytes): the line goes to `/run/lidar-assistant.fifo`,
-and the answer, after at most 3 s, is `{"answered": true|false,
+and the answer, after at most 6 s (the weather can take a few), is
+`{"answered": true|false,
 "assistant": <its state>}`, whose `last` is the answer to that line if
 `answered` is true. Both are for the USB network only. `stats` carries
 `tts` too: while its `prepare` is there, every view shows a banner that
@@ -133,10 +143,11 @@ again" under System starts it later. Every step can be skipped.
 5. *Device name*: the name phones show for the Bluetooth speaker
    (`bluetooth name`), after a reboot. It is not a network hostname.
 6. *Voice assistant*: wake word, language, sensitivity and the Claude API
-   key (the `voice` settings). The web interface never returns the key,
-   only whether one is set and its last four characters. "Test key" asks
-   the Anthropic API for its model list from the Echo, over TLS with the
-   key on `socat`'s standard input; it needs Wi-Fi and a set clock. The
+   key (the `voice` settings), and optionally the place for the weather,
+   found and stored as under Voice. The web interface never returns the
+   key, only whether one is set and its last four characters. "Test key"
+   asks the Anthropic API for its model list from the Echo, over TLS with
+   the key on `socat`'s standard input; it needs Wi-Fi and a set clock. The
    assistant uses them with speech recognition and speech output (see
    [Speech recognition](voice.md#speech-recognition) and
    [Speech output](voice.md#speech-output)) once a speech model is installed

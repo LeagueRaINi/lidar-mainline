@@ -878,6 +878,20 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         </div>
         <p class="note" data-i18n="vc.keyStored">The key is stored on the Echo, readable by root only, and is never shown again: only whether one is set and its last four characters. The test needs Wi-Fi and a set clock.</p>
       </div>
+      <div class="card">
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-temp"/></svg><span data-i18n="wx.title">Weather</span></h3><span class="pill" id="vc-place-state">–</span></div>
+        <p class="muted" data-i18n="wx.text">Ask the assistant about the weather, for today or tomorrow, and it answers for the place set here. The Echo needs internet for it.</p>
+        <div id="vc-place-box">
+          <p id="vc-place-now">–</p>
+          <form id="vc-place-form" class="sayrow">
+            <input id="vc-place-q" type="search" maxlength="100" autocomplete="off" placeholder="City or town" aria-label="Place for the weather" data-i18n-ph="wx.ph" data-i18n-aria="wx.place">
+            <button type="submit" id="vc-place-search" data-i18n="wx.search">Search</button>
+          </form>
+          <ul class="rows wrap" id="vc-place-list"></ul>
+          <div class="bar"><button id="vc-place-remove" class="ghost danger" data-i18n="com.remove">Remove</button></div>
+        </div>
+        <p class="note"><span data-i18n="wx.privacy">The search goes from this browser to Open-Meteo. The Echo sends the place's coordinates, rounded to about 1 km, to Open-Meteo only when you ask it about the weather; the name of the place stays on the Echo.</span> <span data-i18n="wx.credit">Weather data and place search by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>, place names from <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames (geonames.org)</a>, both licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</span></p>
+      </div>
     </div>
     <div class="col">
       <div class="card" id="vc-listen" hidden>
@@ -1217,7 +1231,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <li data-i18n="wz.stepImage"><b>Fire OS image</b>: a full copy of the original system, for you to keep</li>
         <li data-i18n="wz.stepWifi"><b>Wi-Fi</b>: the network the Echo joins</li>
         <li data-i18n="wz.stepName"><b>Device name</b>: what phones see</li>
-        <li data-i18n="wz.stepVoice"><b>Voice assistant</b>: wake word, language and API key</li>
+        <li data-i18n="wz.stepVoice"><b>Voice assistant</b>: wake word, language, API key and the place for the weather</li>
       </ul>
       <p class="note" data-i18n="wz.skipNote">Every step can be skipped and done later; the setup can be run again from System.</p>
     </div>
@@ -1284,7 +1298,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
 
     <div class="wz-step" data-step="voice" hidden>
       <h3 data-i18n="feature.assistant">Voice assistant</h3>
-      <p data-i18n="wz.voiceText">Say "Hey Jarvis", then what you want, and the Echo answers out loud: timers and alarms, volume, music, time and date. Recognition runs on the Echo itself; no recording leaves it. What the built-in assistant does not understand goes to Claude as text, if an API key is set below.</p>
+      <p data-i18n="wz.voiceText">Say "Hey Jarvis", then what you want, and the Echo answers out loud: timers and alarms, volume, music, time and date, the weather. Recognition runs on the Echo itself; no recording leaves it. What the built-in assistant does not understand goes to Claude as text, if an API key is set below.</p>
       <p class="note" data-i18n="wz.voiceNeeds">It needs the speech model of the language chosen here, downloaded once over Wi-Fi (about 120 MB; in a shell: <span class="mono">lidar-models install en</span> or <span class="mono">de</span>), and the services Voice assistant and Microphones switched on under Voice (they start after a reboot). The key is optional.</p>
       <label class="field"><span data-i18n="voice.wake_word">Wake word</span>
         <select id="wz-wake"><option value="hey_jarvis">Hey Jarvis</option></select></label>
@@ -1299,6 +1313,16 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <span class="pill" id="wz-key-result" role="status" hidden></span>
       </div>
       <p class="note" data-i18n="wz.keyNote">The key is stored on the Echo, readable by root only, and is never shown again: only whether one is set and its last four characters. Questions go from the Echo to the Anthropic API and are billed to the key's account. The test needs Wi-Fi and a set clock.</p>
+      <div class="field">
+        <span data-i18n="wx.place">Place for the weather</span>
+        <p class="muted" id="wz-place-now">–</p>
+        <form id="wz-place-form" class="sayrow">
+          <input id="wz-place-q" type="search" maxlength="100" autocomplete="off" placeholder="City or town" aria-label="Place for the weather" data-i18n-ph="wx.ph" data-i18n-aria="wx.place">
+          <button type="submit" id="wz-place-search" data-i18n="wx.search">Search</button>
+        </form>
+        <ul class="rows wrap" id="wz-place-list"></ul>
+      </div>
+      <p class="note"><span data-i18n="wx.privacy">The search goes from this browser to Open-Meteo. The Echo sends the place's coordinates, rounded to about 1 km, to Open-Meteo only when you ask it about the weather; the name of the place stays on the Echo.</span> <span data-i18n="wx.credit">Weather data and place search by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>, place names from <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames (geonames.org)</a>, both licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</span> <span data-i18n="wx.optional">The place is optional.</span></p>
     </div>
 
     <div class="wz-step" data-step="done" hidden>
@@ -1495,6 +1519,13 @@ const STRINGS = {
     'vc.ariaOff': 'The microphones are off.', 'vc.ariaVoice': 'Voice from {0} degrees, {1}.',
     'vc.ariaLoud': 'Loudest direction: {0} degrees, {1} dB over the noise.', 'vc.ariaBeam': 'Beam in use: {0} degrees.',
     'vc.ariaRing': 'The light ring is lit toward the voice.',
+    'act.weather': 'Weather',
+    'wx.searching': 'Searching…', 'wx.pick': 'Choose', 'wx.short': 'Type at least 2 characters.',
+    'wx.none': 'Nothing found for “{0}”.', 'wx.offline': 'Open-Meteo not reached: is this computer online?',
+    'wx.failed': 'The search failed ({0}). Try again later.', 'wx.set': 'Set', 'wx.notSet': 'Not set',
+    'wx.now': 'The weather is for {0} ({1}, {2}).', 'wx.nowCoords': 'The weather is for {0}, {1}.',
+    'wx.nowNone': 'No place set: the assistant cannot tell the weather.', 'wx.saved': 'Place saved: {0}',
+    'wx.removed': 'Place removed',
     'ov.ttsPrepare': 'The voice is preparing its phrases ({0} of {1})',
     'busy.prepare': 'The voice is preparing its phrases ({0} of {1}). This keeps the processor busy for a few minutes; voice commands still work meanwhile.',
     'wz.done': 'Done', 'wz.step': 'Step {0} of {1} · {2}', 'wz.finish': 'Finish',
@@ -1544,7 +1575,7 @@ const STRINGS = {
     'feature.zigbee': 'Zigbee coordinator', 'feature.zigbee:help': 'For Home Assistant (ZHA), on TCP port 6638.',
     'feature.thread': 'Thread border router', 'feature.thread:help': 'For Home Assistant, REST API on port 8081.',
     'feature.assistant': 'Voice assistant',
-    'feature.assistant:help': 'Understands what is said after the wake word and answers out loud: timers, alarms, volume, music, time and date; with an API key, Claude takes the rest. Needs the speech model (lidar-models install) and the system volume; alarms and the time need the clock from the network.',
+    'feature.assistant:help': 'Understands what is said after the wake word and answers out loud: timers, alarms, volume, music, time, date and the weather; with an API key, Claude takes the rest. Needs the speech model (lidar-models install) and the system volume; alarms and the time need the clock from the network, the weather a place (under Voice) and internet.',
     'feature.telnet': 'Telnet', 'feature.telnet:help': 'Off unless you need a shell.',
     'feature.telnet:ask': 'Switch telnet on?',
     'feature.telnet:askText': 'Telnet is a root shell without any password, for everyone on the USB network (and on the Wi-Fi with "All networks").',
@@ -1594,7 +1625,7 @@ const STRINGS = {
     'voice.language:help': 'What the assistant understands and speaks.',
     'voice.voice_de': 'German voice', 'voice.voice_de=thorsten': 'Thorsten', 'voice.voice_de=eva_k': 'Eva K',
     'voice.voice_de:help': 'The voice that speaks German.',
-    'voice.timezone': 'Time zone', 'voice.timezone:help': 'For alarms and the time of day.',
+    'voice.timezone': 'Time zone', 'voice.timezone:help': 'For alarms, the time of day and the weather.',
     'voice.ring_volume': 'Alarm volume', 'voice.ring_volume:zero': 'As it is',
     'voice.ring_volume:help': 'Alarms and timers ring at least this loud and unmute the speaker. At 0 volume and mute stay as they are.',
 
@@ -1698,6 +1729,18 @@ const STRINGS = {
     'vc.ariaOff': 'Die Mikrofone sind aus.', 'vc.ariaVoice': 'Stimme aus {0} Grad, {1}.',
     'vc.ariaLoud': 'Am lautesten: {0} Grad, {1} dB Rauschabstand.', 'vc.ariaBeam': 'Genutzte Richtung: {0} Grad.',
     'vc.ariaRing': 'Der Lichtring leuchtet zur Stimme hin.',
+    'wx.title': 'Wetter',
+    'wx.text': 'Frag den Assistenten nach dem Wetter für heute oder morgen; er antwortet für den Ort, den du hier festlegst. Dafür braucht der Echo Internet.',
+    'wx.place': 'Ort für das Wetter', 'wx.ph': 'Stadt oder Ort', 'wx.search': 'Suchen', 'wx.searching': 'Suche läuft…',
+    'wx.pick': 'Auswählen', 'wx.short': 'Gib mindestens 2 Zeichen ein.', 'wx.none': 'Nichts gefunden für „{0}“.',
+    'wx.offline': 'Open-Meteo nicht erreicht: Ist dieser Computer mit dem Internet verbunden?',
+    'wx.failed': 'Die Suche hat nicht geklappt ({0}). Versuch es später noch einmal.',
+    'wx.set': 'Gesetzt', 'wx.notSet': 'Nicht gesetzt',
+    'wx.now': 'Das Wetter gilt für {0} ({1}, {2}).', 'wx.nowCoords': 'Das Wetter gilt für {0}, {1}.',
+    'wx.nowNone': 'Kein Ort festgelegt: Der Assistent kann dir das Wetter nicht sagen.',
+    'wx.saved': 'Ort gespeichert: {0}', 'wx.removed': 'Ort entfernt', 'wx.optional': 'Der Ort ist optional.',
+    'wx.privacy': 'Die Suche geht von diesem Browser an Open-Meteo. Der Echo schickt die Koordinaten des Orts, auf etwa 1 km gerundet, nur dann an Open-Meteo, wenn du ihn nach dem Wetter fragst; der Ortsname bleibt auf dem Echo.',
+    'wx.credit': 'Wetterdaten und Ortssuche von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>, Ortsnamen von <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames (geonames.org)</a>, beide unter der Lizenz <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.',
     'ov.ttsPrepare': 'Die Sprachausgabe bereitet ihre Sätze vor ({0} von {1})',
     'busy.prepare': 'Die Sprachausgabe bereitet ihre Sätze vor ({0} von {1}). Der Prozessor ist dabei einige Minuten ausgelastet; die Sprachbefehle funktionieren trotzdem.',
     'act.volume_set': 'Lautstärke', 'act.volume_change': 'Lauter/leiser', 'act.volume_get': 'Lautstärke abfragen',
@@ -1705,7 +1748,7 @@ const STRINGS = {
     'act.unmatched': 'Nicht verstanden',
     'act.timer_cancel': 'Timer löschen', 'act.timer_list': 'Timer abfragen', 'act.alarm_set': 'Wecker stellen',
     'act.alarm_cancel': 'Wecker löschen', 'act.alarm_list': 'Wecker abfragen', 'act.time_get': 'Uhrzeit',
-    'act.date_get': 'Datum',
+    'act.date_get': 'Datum', 'act.weather': 'Wetter',
     'day.mon': 'Mo', 'day.tue': 'Di', 'day.wed': 'Mi', 'day.thu': 'Do', 'day.fri': 'Fr', 'day.sat': 'Sa', 'day.sun': 'So',
 
     'lr.lead': 'Was die zwölf LEDs oben anzeigen und wie hell sie leuchten.', 'lr.now': 'Gerade jetzt',
@@ -1780,7 +1823,7 @@ const STRINGS = {
     'wz.stepImage': '<b>Fire-OS-Image</b>: eine vollständige Kopie des Originalsystems, zum Aufbewahren',
     'wz.stepWifi': '<b>WLAN</b>: das Netzwerk, mit dem sich der Echo verbindet',
     'wz.stepName': '<b>Gerätename</b>: so sehen Handys den Echo',
-    'wz.stepVoice': '<b>Sprachassistent</b>: Weckwort, Sprache und API-Schlüssel',
+    'wz.stepVoice': '<b>Sprachassistent</b>: Weckwort, Sprache, API-Schlüssel und Ort für das Wetter',
     'wz.skipNote': 'Du kannst jeden Schritt überspringen und später nachholen; die Einrichtung lässt sich unter System erneut starten.',
     'wz.auth': 'Weboberfläche schützen',
     'wz.authText': 'Über diese Weboberfläche steuerst du den ganzen Echo: Musik, Lautstärke, WLAN, Dienste, Dateien. Eine PIN oder ein Passwort hält alle anderen in deinem Netzwerk draußen. Abgefragt wird einmal pro Browser und erneut nach 30 Tagen oder einem Neustart des Echo.',
@@ -1796,7 +1839,7 @@ const STRINGS = {
     'wz.wifiNote': 'WPA2-Personal. Der Echo speichert das Netzwerk und verbindet sich bei jedem Start damit. Ohne WLAN ist er nur über USB erreichbar, und seine Uhr wird nicht gestellt.',
     'wz.name': 'Gerätename', 'wz.nameText': 'Unter diesem Namen sehen Handys den Echo als Bluetooth-Lautsprecher.',
     'wz.nameNote': 'Bis zu 48 Bytes. Ein neuer Name gilt nach einem Neustart.',
-    'wz.voiceText': 'Sag „Hey Jarvis“ und dann, was du möchtest – der Echo antwortet laut: Timer und Wecker, Lautstärke, Musik, Uhrzeit und Datum. Die Spracherkennung läuft auf dem Echo selbst; Aufnahmen verlassen das Gerät nie. Was der eingebaute Assistent nicht versteht, geht als Text an Claude, wenn du unten einen API-Schlüssel einträgst.',
+    'wz.voiceText': 'Sag „Hey Jarvis“ und dann, was du möchtest – der Echo antwortet laut: Timer und Wecker, Lautstärke, Musik, Uhrzeit und Datum, das Wetter. Die Spracherkennung läuft auf dem Echo selbst; Aufnahmen verlassen das Gerät nie. Was der eingebaute Assistent nicht versteht, geht als Text an Claude, wenn du unten einen API-Schlüssel einträgst.',
     'wz.voiceNeeds': 'Dafür braucht der Echo das Sprachmodell der hier gewählten Sprache, einmalig über WLAN geladen (etwa 120 MB; in einer Shell: <span class="mono">lidar-models install de</span> oder <span class="mono">en</span>), und die Dienste „Sprachassistent“ und „Mikrofone“ unter Sprachsteuerung (sie starten nach einem Neustart). Der Schlüssel ist optional.',
     'wz.sens': 'Empfindlichkeit des Weckworts', 'wz.sensLow': 'Niedrig: seltener versehentlich aktiv',
     'wz.sensHigh': 'Hoch: reagiert schneller', 'wz.keyTest': 'Schlüssel testen',
@@ -1863,7 +1906,7 @@ const STRINGS = {
     'feature.zigbee': 'Zigbee-Koordinator', 'feature.zigbee:help': 'Für Home Assistant (ZHA), auf TCP-Port 6638.',
     'feature.thread': 'Thread-Border-Router', 'feature.thread:help': 'Für Home Assistant, REST API auf Port 8081.',
     'feature.assistant': 'Sprachassistent',
-    'feature.assistant:help': 'Versteht, was du nach dem Weckwort sagst, und antwortet laut: Timer, Wecker, Lautstärke, Musik, Uhrzeit und Datum; mit API-Schlüssel übernimmt Claude den Rest. Braucht das Sprachmodell (lidar-models install) und die Systemlautstärke; Wecker und Zeitansage brauchen die Uhrzeit aus dem Netz.',
+    'feature.assistant:help': 'Versteht, was du nach dem Weckwort sagst, und antwortet laut: Timer, Wecker, Lautstärke, Musik, Uhrzeit, Datum und Wetter; mit API-Schlüssel übernimmt Claude den Rest. Braucht das Sprachmodell (lidar-models install) und die Systemlautstärke; Wecker und Zeitansage brauchen die Uhrzeit aus dem Netz, das Wetter einen Ort (unter Sprachsteuerung) und Internet.',
     'feature.telnet': 'Telnet', 'feature.telnet:help': 'Lass es aus, solange du keine Shell brauchst.',
     'feature.telnet:ask': 'Telnet einschalten?',
     'feature.telnet:askText': 'Telnet ist eine Root-Shell ganz ohne Passwort – für jeden im USB-Netzwerk (und mit „Alle Netzwerke“ auch im WLAN).',
@@ -1913,7 +1956,7 @@ const STRINGS = {
     'voice.language:help': 'Die Sprache, die der Assistent versteht und spricht.',
     'voice.voice_de': 'Deutsche Stimme', 'voice.voice_de=thorsten': 'Thorsten', 'voice.voice_de=eva_k': 'Eva K',
     'voice.voice_de:help': 'Die Stimme für deutsche Antworten.',
-    'voice.timezone': 'Zeitzone', 'voice.timezone:help': 'Für Wecker und Uhrzeit.',
+    'voice.timezone': 'Zeitzone', 'voice.timezone:help': 'Für Wecker, Uhrzeit und Wetter.',
     'voice.ring_volume': 'Weckerlautstärke', 'voice.ring_volume:zero': 'Unverändert',
     'voice.ring_volume:help': 'Wecker und Timer klingeln mindestens so laut und heben die Stummschaltung auf. Bei 0 bleiben Lautstärke und Stummschaltung, wie sie sind.',
 
@@ -3116,9 +3159,10 @@ function initNetwork() {
 const HOME = { volume: 'sound', dsp: 'sound', aux: 'sound', speaker: 'sound', voice: 'voice', assistant: 'voice', ring: 'ring', visualizer: 'ring',
   bootanim: 'ring', wifi: 'wifi', bluetooth: 'bluetooth', zigbee: 'home', thread: 'home', telnet: 'security' };
 
-/* Settings with a form of their own (joining a network, the API key, the login) and the page's own notes */
-const NOT_LISTED = ['wifi.ssid', 'wifi.passphrase', 'voice.api_key', 'webui.setup_done', 'webui.fireos_image_saved',
-  'webui.auth', 'webui.auth_kind', 'webui.auth_hash'];
+/* Settings with a form of their own (joining a network, the API key, the place for the weather, the login) and
+   the page's own notes */
+const NOT_LISTED = ['wifi.ssid', 'wifi.passphrase', 'voice.api_key', 'assistant.latitude', 'assistant.longitude',
+  'assistant.place', 'webui.setup_done', 'webui.fireos_image_saved', 'webui.auth', 'webui.auth_kind', 'webui.auth_hash'];
 const SECRET = ['passphrase', 'secret', 'crypt'];   /* never sent back: the device only says "(set)" */
 const TEXT = [...SECRET, 'CC', 'ssid', 'label'];    /* typed in; any other word is the one value allowed */
 
@@ -3537,6 +3581,7 @@ function renderConfig(services, settings) {
   }
   for (const card of document.querySelectorAll('[data-optional]')) card.hidden = !card.querySelector('[data-rows] > li');
   $('eq-flat').hidden = !rows.has('dsp.bass');
+  loadPlace((n) => setting.has(n) ? setting.get(n).value : '');
   applyWhen();
   renderPending();
 }
@@ -3570,6 +3615,10 @@ function initServices() {
   for (const p of ['wz', 'vc']) {
     $(p + '-key').addEventListener('input', renderKey);
     $(p + '-key-test').addEventListener('click', () => testKey(p));
+    $(p + '-place-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      searchPlace(p);
+    });
   }
   $('vc-key-save').addEventListener('click', async () => {
     if (await saveKey('vc')) toast(t('vc.keySaved'), true);
@@ -3578,6 +3627,14 @@ function initServices() {
     if (!await command('unset=voice.api_key')) return;
     $('vc-key-result').hidden = true;
     await refreshKey();
+  });
+  confirmClick($('vc-place-remove'), 'vc.removeAsk', async () => {
+    for (const k of PLACE_KEYS) {
+      if (!await command('unset=assistant.' + k)) return renderPlace();
+      weatherPlace[k] = conf['assistant.' + k] = '';
+    }
+    renderPlace();
+    toast(t('wx.removed'), true);
   });
 }
 
@@ -3944,6 +4001,127 @@ async function sayToAssistant(e) {
   if (e.submitter) e.submitter.disabled = false;
 }
 
+/* ---------- the place for the weather ---------- */
+
+/* Found by name through Open-Meteo's geocoding, straight from this browser: the Echo is not asked. The Echo
+   stores the coordinates and a name to show (assistant latitude, longitude, place) and sends the coordinates,
+   rounded, only when asked about the weather. The setup ('wz') and Voice ('vc') have the same picker. */
+const GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search';
+const GEOCODE_MS = 10000;
+const PLACE_KEYS = ['latitude', 'longitude', 'place'];   /* in this order: the coordinates make the place */
+const weatherPlace = { latitude: '', longitude: '', place: '' };   /* as the device holds it, '' when unset */
+
+/* get(name): a setting's value as the device holds it. */
+function loadPlace(get) {
+  for (const k of PLACE_KEYS) weatherPlace[k] = get('assistant.' + k) || '';
+  renderPlace();
+}
+
+/* A coordinate as lidar-feature takes it: 4 decimals (about 10 m), never "-0.0000". */
+function placeCoord(x) {
+  const s = Number(x).toFixed(4);
+  return /^-0\.0+$/.test(s) ? s.slice(1) : s;
+}
+
+/* What a search result adds to its name: its region if that is not the name, and its country. */
+function placeWhere(r) {
+  return [r.admin1 !== r.name && r.admin1, r.country].filter(Boolean);
+}
+
+/* The name to show: "Berlin, Land Berlin, Germany", within the 48 bytes of UTF-8 of a label, no control
+   characters, cut between characters. */
+function placeLabel(r) {
+  const full = [r.name, ...placeWhere(r)].join(', ').replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const enc = new TextEncoder();
+  let s = '', n = 0;
+  for (const ch of full) {
+    n += enc.encode(ch).length;
+    if (n > 48) break;
+    s += ch;
+  }
+  return s.replace(/[\s,]+$/, '') || placeCoord(r.latitude) + ', ' + placeCoord(r.longitude);
+}
+
+function renderPlace() {
+  const { latitude: lat, longitude: lon, place: name } = weatherPlace;
+  const set = !!(lat && lon);
+  const now = !set ? t('wx.nowNone') : name ? t('wx.now', [name, lat, lon]) : t('wx.nowCoords', [lat, lon]);
+  for (const p of ['wz', 'vc']) setText(p + '-place-now', now);
+  $('vc-place-box').hidden = !isAdmin();
+  setPill('vc-place-state', isAdmin() ? t(set ? 'wx.set' : 'wx.notSet') : t('vc.usbOnly'), isAdmin() && set ? 'on' : '');
+  $('vc-place-remove').parentElement.hidden = !(lat || lon || name);
+}
+
+function placeRow(r) {
+  const li = el('li'), pick = el('button', '', t('wx.pick'));
+  pick.addEventListener('click', () => savePlace(r, pick));
+  li.append(stack(r.name, ...placeWhere(r).map((x) => el('span', '', x)),
+    el('span', 'num', placeCoord(r.latitude) + ', ' + placeCoord(r.longitude))), pick);
+  return li;
+}
+
+/* p: the picker searched from. Results are named in the page's language. */
+async function searchPlace(p) {
+  const q = $(p + '-place-q').value.trim(), list = $(p + '-place-list'), btn = $(p + '-place-search');
+  const say = (text) => list.replaceChildren(el('li', 'empty', text));
+  if ([...q].length < 2) return say(t('wx.short'));
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), GEOCODE_MS);
+  btn.disabled = true;
+  btn.textContent = t('wx.searching');
+  try {
+    let res;
+    try {
+      res = await fetch(GEOCODE + '?name=' + encodeURIComponent(q) + '&count=8&language=' + lang + '&format=json',
+        { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    } catch {
+      return say(t('wx.offline'));        /* no connection, or no answer in time */
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const results = (await res.json()).results;
+    const found = (Array.isArray(results) ? results : [])
+      .filter((r) => r.name && Math.abs(r.latitude) <= 90 && Math.abs(r.longitude) <= 180);
+    if (found.length) list.replaceChildren(...found.map(placeRow));
+    else say(t('wx.none', [q]));
+  } catch (err) {
+    say(t('wx.failed', [err.message]));
+  } finally {
+    clearTimeout(timer);
+    btn.disabled = false;
+    btn.textContent = t('wx.search');
+  }
+}
+
+/* A result picked: stored on the Echo, the coordinates first. A failure stops there, shows as a toast, and
+   what was already written goes back: half a place would be the weather of somewhere else. */
+async function savePlace(r, btn) {
+  const value = { latitude: placeCoord(r.latitude), longitude: placeCoord(r.longitude), place: placeLabel(r) };
+  const before = { ...weatherPlace }, written = [];
+  btn.disabled = true;
+  let ok = true;
+  for (const k of PLACE_KEYS) {
+    ok = await command('set=assistant.' + k, OCTET(value[k]));
+    if (!ok) break;
+    written.push(k);
+    weatherPlace[k] = conf['assistant.' + k] = value[k];
+  }
+  if (!ok) {
+    for (const k of written) {
+      const old = before[k];
+      if (await command(old ? 'set=assistant.' + k : 'unset=assistant.' + k, old ? OCTET(old) : true))
+        weatherPlace[k] = conf['assistant.' + k] = old;
+    }
+  }
+  btn.disabled = false;
+  renderPlace();
+  if (!ok) return;
+  toast(t('wx.saved', [value.place]), true);
+  for (const p of ['wz', 'vc']) {
+    $(p + '-place-list').replaceChildren();
+    $(p + '-place-q').value = '';
+  }
+}
+
 /* ---------- first-run setup ---------- */
 
 /* Per step: its title; skip: may be left undone; ready(): Next is offered; apply(): what Next saves
@@ -4088,6 +4266,7 @@ function renderSummary() {
   const up = !!wifi && wifi.state === 'connected';
   const net = wifi && (up ? wifi.ssid : wifi.configured);
   const voiceLang = $('wz-lang').selectedOptions[0].textContent;
+  const placeSet = !!(weatherPlace.latitude && weatherPlace.longitude);
   $('wz-summary').replaceChildren(
     statusRow(t('fo.files'), t(files ? 'wz.sumFiles' : 'wz.sumFilesNo'),
       t(files ? 'fo.kept' : 'fo.incomplete'), files ? 'on' : 'warn'),
@@ -4098,7 +4277,9 @@ function renderSummary() {
     statusRow(t('nav.wifi'), net || t('wz.sumWifiNone'), t(up ? 'wf.connected' : net ? 'com.saved' : 'wz.skipped'), up ? 'on' : ''),
     statusRow(t('wz.name'), conf['bluetooth.name'] || '', t('wz.set'), 'on'),
     statusRow(t('feature.assistant'), $('wz-wake').selectedOptions[0].textContent + ', ' + voiceLang,
-      t(voiceKey.set ? 'wz.keySet' : 'wz.noKey'), voiceKey.set ? 'on' : ''));
+      t(voiceKey.set ? 'wz.keySet' : 'wz.noKey'), voiceKey.set ? 'on' : ''),
+    statusRow(t('wx.title'), placeSet ? weatherPlace.place || weatherPlace.latitude + ', ' + weatherPlace.longitude : t('wx.nowNone'),
+      t(placeSet ? 'wz.set' : 'wx.notSet'), placeSet ? 'on' : ''));
   $('wz-reboot').hidden = $('pending').hidden;
 }
 
@@ -4152,6 +4333,9 @@ async function openSetup() {
   $('wz-image-saved').checked = conf['webui.fireos_image_saved'] === 'yes';
   $('wz-key').value = '';
   $('wz-key-result').hidden = true;
+  $('wz-place-q').value = '';
+  $('wz-place-list').replaceChildren();
+  loadPlace((n) => conf[n]);
   renderKey();
   renderSetupImage();
   renderSetupNav();
@@ -4556,6 +4740,7 @@ function relang() {
     renderSetupWifi();
     renderSetupImage();
     renderKey();
+    renderPlace();
   } else {
     const y = scrollY;
     showView(view);

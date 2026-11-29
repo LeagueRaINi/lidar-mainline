@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# lidar-assistant weather tests: WMO weather code (as Open-Meteo documents
+# them) | the condition it is said as (none: not said). Run by "build.sh test".
+0 | clear
+1 | clear
+2 | partly_cloudy
+3 | cloudy
+45 | fog
+48 | fog
+51 | drizzle
+53 | drizzle
+55 | drizzle
+56 | drizzle
+57 | drizzle
+61 | rain
+63 | rain
+65 | rain
+66 | rain
+67 | rain
+71 | snow
+73 | snow
+75 | snow
+77 | snow
+80 | showers
+81 | showers
+82 | showers
+85 | snow
+86 | snow
+95 | thunderstorm
+96 | thunderstorm
+99 | thunderstorm
+4 | none
+50 | none
+60 | none
+100 | none
