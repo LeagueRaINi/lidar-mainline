@@ -242,6 +242,12 @@ h4 { font-size: .7rem; font-weight: 700; letter-spacing: .13em; text-transform: 
 }
 @media (min-width: 1160px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1159px) { .cols > .col { display: contents; } }
+/* a card under the two columns, across both; its lists run in two columns of their own */
+.cols > .card.wide { grid-column: 1 / -1; }
+@media (min-width: 1160px) {
+  .card.wide .rows { columns: 2; column-gap: 40px; }
+  .card.wide .rows li { break-inside: avoid; }
+}
 @media (min-width: 1100px) {
   .music { grid-template-columns: 340px minmax(0, 1fr); }
   #player { position: sticky; top: 30px; }
@@ -1133,6 +1139,8 @@ body.login::before, body.login::after { left: 0; height: 560px; }
           <button id="reboot" data-i18n="sys.reboot">Reboot</button>
         </div>
       </div>
+    </div>
+    <div class="col">
       <div class="card">
         <div class="ch flat">
           <svg class="i ico" aria-hidden="true"><use href="#i-steps"/></svg><div class="stack"><h3 data-i18n="wz.setup">Setup</h3><span class="meta" data-i18n="sys.setupNote">Login, Fire OS files and image, Wi-Fi, device name and voice assistant, step by step.</span></div>
@@ -1143,26 +1151,24 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-window"/></svg><span data-i18n="feature.webui">Web interface</span></h3>
         <ul class="rows" data-rows="webui.storage_mb svc:webui"></ul>
       </div>
-    </div>
-    <div class="col">
-      <div class="card">
-        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="fo.files">Fire OS files</span></h3><span class="pill" id="fireos-state">–</span></div>
-        <p class="muted"><span data-i18n="fo.note">Wi-Fi firmware and the speaker tuning, kept on lidar's slot so a wiped Fire OS does not matter. Keep a backup: an Echo without Fire OS and without this copy needs one.</span> <span id="fireos-src"></span></p>
-        <ul class="rows" id="fireos-files"></ul>
-        <div class="bar">
-          <button id="fireos-export" data-i18n="fo.export">Download backup</button>
-          <button id="fireos-pick" data-i18n="fo.restore">Restore backup…</button>
-          <input type="file" id="fireos-import" accept=".tar,application/x-tar" hidden>
-        </div>
-        <div id="fireos-image-box" hidden>
-          <div class="ch sub"><h4 data-i18n="fo.image">Fire OS image</h4><span class="muted" id="fireos-image-size"></span></div>
-          <p class="muted" data-i18n="fo.imageNote">A complete copy of the original system (partition system_a), compressed. It takes several minutes; the partition is only read. The image is private: never share or publish it.</p>
-          <div class="bar"><a class="btn" href="cgi-bin/api?fireos_image" download="fireos-system_a.img.gz"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span data-i18n="fo.imageGet">Download image</span></a></div>
-        </div>
-      </div>
       <div class="card" data-more="system" hidden>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="sys.other">Other services and settings</span></h3>
         <ul class="rows"></ul>
+      </div>
+    </div>
+    <div class="card wide">
+      <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="fo.files">Fire OS files</span></h3><span class="pill" id="fireos-state">–</span></div>
+      <p class="muted"><span data-i18n="fo.note">Wi-Fi firmware and the speaker tuning, kept on lidar's slot so a wiped Fire OS does not matter. Keep a backup: an Echo without Fire OS and without this copy needs one.</span> <span id="fireos-src"></span></p>
+      <ul class="rows" id="fireos-files"></ul>
+      <div class="bar">
+        <button id="fireos-export" data-i18n="fo.export">Download backup</button>
+        <button id="fireos-pick" data-i18n="fo.restore">Restore backup…</button>
+        <input type="file" id="fireos-import" accept=".tar,application/x-tar" hidden>
+      </div>
+      <div id="fireos-image-box" hidden>
+        <div class="ch sub"><h4 data-i18n="fo.image">Fire OS image</h4><span class="muted" id="fireos-image-size"></span></div>
+        <p class="muted" data-i18n="fo.imageNote">A complete copy of the original system (partition system_a), compressed. It takes several minutes; the partition is only read. The image is private: never share or publish it.</p>
+        <div class="bar"><a class="btn" href="cgi-bin/api?fireos_image" download="fireos-system_a.img.gz"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span data-i18n="fo.imageGet">Download image</span></a></div>
       </div>
     </div>
   </div>
@@ -1561,11 +1567,11 @@ const STRINGS = {
     'feature.aux': 'Aux input',
     'feature.aux:help': 'Music from the 3.5 mm jack plays on the speaker. The phone or TV volume sets the level, the Echo volume works on top.',
     'aux.mode': 'Mode', 'aux.mode=off': 'Off', 'aux.mode=auto': 'Automatic', 'aux.mode=tv': 'TV',
-    'aux.mode:help': 'Automatic: plays when music arrives and stops after 10 s of silence, 0.3 s behind. TV: plays all the time, about 26 ms behind (76 ms with the speaker tuning), so speech stays in sync with the picture. Off takes effect after a reboot.',
+    'aux.mode:help': 'Automatic: plays when music arrives at the jack and stops after 10 s of silence. TV: plays all the time with the least delay, so speech stays in sync with the picture.',
     'speaker.channel': 'Channel', 'speaker.channel=stereo': 'Stereo', 'speaker.channel=left': 'Left', 'speaker.channel=right': 'Right',
-    'speaker.channel:help': 'What the speaker plays of stereo sound, from every source. Stereo mixes both channels; Left or Right plays only that one. The jack output always gets both.',
+    'speaker.channel:help': 'Stereo mixes both channels; Left or Right plays only that one, for two Echos as a stereo pair. Applies to every source.',
     'speaker.output': 'Output', 'speaker.output=speaker': 'Speaker', 'speaker.output=jack': '3.5 mm jack',
-    'speaker.output:help': 'With the jack, the speaker is silent and the aux input is off: they share the converter and the jack.',
+    'speaker.output:help': 'With the 3.5 mm jack as output, the speaker is silent and the aux input is off.',
     'feature.ring': 'Light ring', 'feature.ring:help': 'Red while the microphones are muted, volume changes, Bluetooth pairing mode.',
     'feature.bootanim': 'Start animation', 'feature.bootanim:help': 'The ring turns while the Echo starts.',
     'feature.visualizer': 'Sound display', 'feature.visualizer:help': 'Shows below the other displays of the ring.',
@@ -1892,11 +1898,11 @@ const STRINGS = {
     'feature.aux': 'AUX-Eingang',
     'feature.aux:help': 'Musik von der 3,5-mm-Buchse spielt auf dem Lautsprecher. Den Pegel bestimmt die Lautstärke am Handy oder Fernseher, die Lautstärke des Echo wirkt zusätzlich.',
     'aux.mode': 'Modus', 'aux.mode=off': 'Aus', 'aux.mode=auto': 'Automatisch', 'aux.mode=tv': 'TV',
-    'aux.mode:help': 'Automatisch: spielt, sobald Musik ankommt, und stoppt nach 10 Sekunden Stille, 0,3 s verzögert. TV: spielt ständig, etwa 26 ms verzögert (76 ms mit Klangabstimmung), damit Sprache zum Bild passt. Aus wirkt nach einem Neustart.',
+    'aux.mode:help': 'Automatisch: spielt, sobald Musik an der Buchse ankommt, und stoppt nach 10 Sekunden Stille. TV: spielt ständig mit der kleinsten Verzögerung, damit Sprache zum Bild passt.',
     'speaker.channel': 'Kanal', 'speaker.channel=stereo': 'Stereo', 'speaker.channel=left': 'Links', 'speaker.channel=right': 'Rechts',
-    'speaker.channel:help': 'Was der Lautsprecher von Stereoton spielt, aus jeder Quelle. Stereo mischt beide Kanäle; Links oder Rechts spielt nur diesen. Die Buchse bekommt immer beide.',
+    'speaker.channel:help': 'Stereo mischt beide Kanäle; Links oder Rechts spielt nur diesen, für zwei Echos als Stereopaar. Gilt für jede Quelle.',
     'speaker.output': 'Ausgabe', 'speaker.output=speaker': 'Lautsprecher', 'speaker.output=jack': '3,5-mm-Buchse',
-    'speaker.output:help': 'Mit der Buchse ist der Lautsprecher stumm und der AUX-Eingang aus: Sie teilen sich den Wandler und die Buchse.',
+    'speaker.output:help': 'Mit der 3,5-mm-Buchse als Ausgabe ist der Lautsprecher stumm und der AUX-Eingang aus.',
     'feature.ring': 'Lichtring', 'feature.ring:help': 'Rot bei stummgeschalteten Mikrofonen, dazu Lautstärkeänderungen und der Bluetooth-Kopplungsmodus.',
     'feature.bootanim': 'Startanimation', 'feature.bootanim:help': 'Der Ring dreht sich, während der Echo startet.',
     'feature.visualizer': 'Klanganzeige', 'feature.visualizer:help': 'Die anderen Anzeigen des Rings haben Vorrang.',
