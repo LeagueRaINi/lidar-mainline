@@ -25,7 +25,7 @@ hardware · 🛠️ planned · ➖ not planned. Details are under [Hardware stat
 | Speaker crossover (woofer + tweeter) | ✅ | ✅ Amazon's filters in the DAC, amplifier mute against pops |
 | Microphones (7) | ✅ | ✅ all 7 capture, shared (`lidar_mic8`, dsnoop, 48 kHz): 6 on a ring of 32 mm radius plus one in the centre. Mic 7 (centre) once showed narrow interference tones; a quiet-room measurement now puts it within 4 dB of the ring mics, 50 Hz-8 kHz. Beamforming with echo cancellation in `lidar-voice` (experimental) |
 | Echo-cancellation reference | ✅ | ✅ playback loopback capture, bit-exact, shared (`lidar_ref`, dsnoop); used by `lidar-voice` and the sound display (`lidar-viz`) |
-| Line-in | capture path in Fire OS's mixer config; use unclear | 🧪 not tested with a real source |
+| Line-in | ✅ | ✅ recorded by the codec over I2S as stock does (`lidar_linein`, see [Audio](audio.md#line-in)); tested with a phone: music at -26 dBFS |
 | **Wireless** | | |
 | Wi-Fi (MT7668) | ✅ | ✅ scans 2.4 and 5 GHz, connects (tested on 5 GHz: 866 Mbit/s link); firmware from the unit's own Fire OS, kept on lidar's slot (`lidar-fireos`), MAC from IDME |
 | Bluetooth (MT7668) | ✅ | ✅ classic and LE scanning, alongside Wi-Fi; ROM patch from linux-firmware. Bluetooth speaker for phones (A2DP, SBC and AAC) with the phone's volume as the system volume, paired by holding the action button (`bluetooth` service) |

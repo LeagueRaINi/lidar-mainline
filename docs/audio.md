@@ -59,14 +59,17 @@ these files (from `system_a` or lidar's copy of them, see
 5. the multiband compressor/limiter (`MBCL.cfg`): +6 dB in, four bands
    (100/220/5000 Hz Linkwitz-Riley crossovers), a slow RMS compressor and a
    2 ms look-ahead peak limiter per band, a full-band limiter, a hard clip;
-6. both channels mixed to mono for the single speaker.
+6. both channels mixed to mono for the single speaker, or one of them
+   (`speaker channel`, see [Line-in](#line-in)).
 
 So with the service on, the same volume percentage is noticeably louder and
 fuller than without, as on stock, and the compressor only works hard near
 full volume. The limiters keep the output below digital full scale; the
 safety cap still applies, since the codec sits at the cap and the volume is
-taken off digitally. The line-out jack gets the same tuned mono signal
-(stock bypasses the chain for external outputs).
+taken off digitally. The line-out jack gets none of it, as on stock: while
+the `Output Route` control is `Line Out`, `lidar-dsp` passes the plain
+stereo stream at the system volume (it follows the control and crossfades
+in 20 ms), so another speaker on the jack tunes it with its own tuning.
 
 Tone and boost sit in front of the compressor/limiter, so whatever is set,
 every band and the sum stay below full scale: more bass or boost makes the
@@ -89,9 +92,11 @@ parks the codec at the cap only while `lidar-dsp` runs and reports that its
 output is live, so a stopped DSP can only make the speaker quieter. While
 it is stopped, sound clients wait; init restarts it. `lidar-dsp` holds the
 codec open all the time, so `volume keepalive off` makes no difference with
-it. It adds about 60 ms of latency and takes about 13% of one core at
-1.3 GHz. Without the `volume` service or the tuning files the speaker stays
-on the plain path. Toggling the service takes effect on the next boot.
+it. It adds about 50 ms of latency (8 ms through `snd-aloop`, 18 ms of
+look-ahead in the compressor and limiter, 24 ms of its own output buffer)
+and takes about 13% of one core at 1.3 GHz. Without the `volume` service or
+the tuning files the speaker stays on the plain path. Toggling the service
+takes effect on the next boot.
 
 Verified: the impulse response at low level matches the stock FIR and EQ
 times the MBCL band gains (+11 dB below 100 Hz, +8 dB above 220 Hz), the
@@ -183,3 +188,86 @@ is missing from `/run/lidar-volume.state`, so both paths look the same.
   `/run/lidar-viz.quiet` (the later end wins).
 - Verified on hardware: both styles with music over Bluetooth, the volume
   arc, mute, privacy red and pairing taking the ring and handing it back.
+
+## Line-in
+
+The 3.5 mm jack also works as a line input, as on stock: the speaker's
+codec (TLV320AIC32x4) digitizes it. Record from `lidar_linein` (48 kHz,
+stereo, shared like the microphones), for example
+`arecord -D plug:lidar_linein -f S16_LE -r 48000 -c 2 in.wav`; the raw
+device is `hw:amazonlidar,3`.
+
+With the `aux` service (core, on by default), `lidar-aux` plays the line
+input on the speaker, into `lidar_speaker` like Bluetooth: at the system
+volume, through the speaker tuning, mixed with other sounds. The phone's
+or TV's volume sets the level, the Echo's volume works on top. `aux mode`
+picks how (the service switch stays the way to turn it off):
+
+- `auto` (default), for a phone or a music player: a gate on the level
+  above 300 Hz (the hum of a connected jack lies mostly below) decides:
+  300 ms above -50 dBFS starts playback, 10 s below -58 dBFS stops it.
+  Measured over the full band at the PGA gain below: music from a phone at
+  50-70 % arrives at -14 to -20 dBFS, a connected but paused phone hums at
+  -65 to -73 dBFS, an empty jack reads -71 to -78 dBFS. Playback starts
+  with the last 320 ms, so the start of the music is not cut, and stays that
+  far behind; it fades in and out and closes the speaker device when it
+  stops. Verified on hardware: music at -25 dBFS (phone and Echo at 30 %)
+  opens it, 304 ms behind; it closes 10 s after the music; the idle input
+  reads -83 to -89 dBFS.
+- `tv`, for a TV, where the sound must keep up with the picture: no gate,
+  the input plays all the time (silence included, so the amplifier stays
+  on), with 24 ms in the speaker's buffer, the least that plays without
+  gaps on both speaker paths. `lidar-aux` runs with real-time priority. From
+  the jack to the speaker that is about 26 ms on the plain path and about
+  76 ms with the speaker tuning (see above). After an underrun it starts
+  again 24 ms behind the input, faded in. Not yet measured on hardware.
+
+`lidar-feature set aux mode tv` applies at once (init restarts `lidar-aux`
+in the new mode). `lidar-aux -v` shows the input level, the state and the
+latency once a second.
+
+`speaker channel` picks what the speaker plays of a stereo stream, from
+every source (aux, Bluetooth, the web player, system sounds): `stereo`
+(default) mixes both channels, as one speaker has to; `left` or `right`
+plays only that channel, on woofer and tweeter alike. `speaker output` is
+the `Output Route` control: `speaker`, or `jack` for the 3.5 mm jack as a
+line output. Both apply at once and again at boot (`lidar-feature apply`
+sets the card's `Speaker Channel` and `Output Route` controls). The codec
+picks the channel in front of its crossover filters (its DAC data path),
+so the plain path and the tuned one follow the same control, and
+`lidar-dsp` makes the same mix itself, so the reference the wake word's
+echo canceller hears is what the speaker plays. The jack always gets plain
+stereo.
+
+One Echo cannot play its speaker and its jack at once: the codec has one
+stereo DAC, and the speaker needs both of its channels (left for the
+woofer, right for the tweeter, through the crossover in the DAC), while the
+jack hangs off the same DAC through the headphone drivers. The output route
+switches between them, and with `jack` the jack is no longer an input, so
+the aux input is off (it records silence).
+
+A stereo pair for a TV: split the TV's analogue line output (or headphone
+output at a fixed level) with a 3.5 mm Y cable into the jacks of two
+Echos, and set on both `aux mode tv` and the same `dsp` service state
+(the tuning changes the latency), on one `speaker channel left`, on the
+other `speaker channel right`. Both run on the same input, so they stay
+together: on the plain path within about a millisecond, with the tuning
+within the 8 ms steps of `snd-aloop`. The TV's volume sets the level, so
+the two Echo volumes should match. 26 ms (76 ms with the tuning) of audio
+delay is well below what viewers notice: by ITU-R BT.1359, sound that
+lags the picture by up to about 125 ms is not detected, and a TV that
+delays its picture for its own processing takes up part of it.
+
+- The jack is an input only while the `Output Route` control is `Speaker`.
+  With `Line Out` it is the output and a recording is silent. While a
+  recording runs, the jack is switched over to the codec's inputs and
+  connected, as on stock, and disconnected again when it ends; nothing
+  needs to be set for that.
+- The level: `PGA Level Volume` 24 (12 dB, 6 dB more than stock), the ADC unmuted.
+  `PGA Level Volume` (0 to 47.5 dB) and `ADC Level Volume` (-12 to +20 dB)
+  change it.
+- The line input shares the codec's connection with the speaker and so its
+  sample width: 16 bit, 32 bit with the speaker tuning. `lidar_linein` is
+  set up for the one in use. A raw `hw:amazonlidar,3` recording in the
+  other width fails while the speaker is open, and while it runs the
+  speaker may fail to start.

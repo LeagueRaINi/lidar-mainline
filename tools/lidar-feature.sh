@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Switches for the services on top of the base system, and their settings.
 # Core services make the device work on its own as on stock (volume, LED
-# ring, Wi-Fi, Bluetooth speaker, speaker tuning, boot animation) and are
-# on by default; a system that brings its own can turn them off. Extras are
-# for development and integration (USB, Zigbee, Thread), off by default.
+# ring, Wi-Fi, Bluetooth speaker, line input, speaker tuning, boot
+# animation) and are on by default; a system that brings its own can turn
+# them off. Extras are for development and integration (USB, Zigbee,
+# Thread), off by default.
 # Services do not require each other (except thread on wlan0, which needs
 # wifi): one that misses another falls back (see the descriptions) and logs it.
 #
@@ -31,6 +32,8 @@
 #        lidar-feature pending     (changes not yet in effect, one per line:
 #                                   feature.<name> or <name>.<key>; compared
 #                                   with the file as it was at boot)
+#        lidar-feature apply       (the speaker settings onto the sound
+#                                   card; init runs it at boot)
 #        lidar-feature keep <dir>  (bind <dir> from the booted slot: where
 #                                   services keep data across reboots)
 #
@@ -46,6 +49,7 @@ ring core 1 LED ring after boot: red while the mics are muted, volume changes, B
 wifi core 1 Wi-Fi client: joins the network in the wifi settings at boot (DHCP); the clock comes from NTP once online. Needs the Wi-Fi firmware from Fire OS or the copy lidar keeps (lidar-fireos)
 bluetooth core 1 Bluetooth speaker: phones play on the Echo (A2DP, SBC and AAC), paired by holding the action button 3 s. Needs the Wi-Fi firmware from Fire OS or the copy lidar keeps (lidar-fireos); without the volume service the phone volume scales the samples
 dsp core 1 speaker tuning as on Fire OS: loudness EQ by volume, bass EQ, multiband compressor and limiter. Needs the tuning from Fire OS or the copy lidar keeps (lidar-fireos) and the volume service, untuned without them
+aux core 1 line input on the speaker: plays the 3.5 mm jack (aux mode: automatic as soon as music arrives there and stops after 10 s of silence, or TV with low latency all the time); the phone or TV volume sets the level, the Echo volume works on top. The jack is used as an input, so with speaker output jack nothing plays
 webui core 1 web interface on port 80 of the USB network: first-run setup, sensors, LED ring, volume, music, Wi-Fi/Bluetooth, services, logs, files
 telnet extra 0 root shell without authentication on port 23 of the USB network
 zigbee extra 0 Zigbee coordinator: zigbeed on the multi-PAN EFR32 radio, EZSP over TCP port 6638 for Home Assistant (ZHA); runs alongside thread
@@ -76,6 +80,9 @@ bluetooth name lidar label name phones show for the Echo
 bluetooth pair_seconds 120 30-600 how long the Echo stays visible and pairable after the action button was held 3 s
 bluetooth sound on on|off on: soft sounds while pairing mode runs, a chime when a phone pairs or connects, a falling tone when the mode ends without one
 visualizer style level spectrum|level level: arc from LED 1 down both sides, green to red, with a peak mark, longer with louder music and a higher volume; spectrum: 7 bands mirrored, bass at LED 1, treble opposite, red to violet
+aux mode auto auto|tv auto: plays when music arrives at the jack (opens after 300 ms, plays 0.3 s behind, stops after 10 s of silence); tv: plays the jack all the time with the least delay (about 26 ms, about 76 ms with the speaker tuning) for a TV, so speech stays in sync with the picture; applies at once
+speaker channel stereo stereo|left|right what the speaker plays of stereo sound (aux, Bluetooth, music, system sounds): stereo: both channels mixed, as it has one speaker; left or right: only that channel, for two Echos as a stereo pair. The jack output always gets both; applies at once
+speaker output speaker speaker|jack where the sound goes: speaker, or jack: the 3.5 mm jack as line output (the speaker is then silent and the line input off: they share the converter and the jack); applies at once
 webui listen usb usb|any usb: accept web connections on usb0 only; any: on every interface, Wi-Fi included
 webui storage_mb 256 64-512 RAM for uploaded songs in MB (about 11 minutes per 128 MB), cleared on reboot
 volume max_attenuation 0 0-60 cap: full volume is this many dB below the codec 0 dB (0 = Amazon maximum)
@@ -270,7 +277,7 @@ setting_value() { # feature key default allowed -> value in effect
 # login). Everything else takes effect on the next boot.
 is_live() { # feature key
 	case $1.$2 in
-	dsp.* | visualizer.style | ring.min_brightness | \
+	dsp.* | visualizer.style | aux.mode | speaker.* | ring.min_brightness | \
 	volume.sound | volume.ring | bluetooth.sound | bluetooth.pair_seconds | \
 	wifi.ssid | wifi.passphrase | voice.api_key | webui.auth* | webui.setup_done | \
 	webui.fireos_image_saved) return 0 ;;
@@ -278,11 +285,28 @@ is_live() { # feature key
 	return 1
 }
 
+# The speaker settings are controls of the sound card: set at boot (init,
+# after the card's UCM boot sequence) and at every change. lidar-dsp and
+# the codec follow the controls at once.
+apply_speaker() { # key
+	need_setting speaker "$1"
+	case $1.$(setting_value speaker "$1" "$DEF" "$ALLOWED") in
+	channel.stereo) set -- 'Speaker Channel' Mix ;;
+	channel.left) set -- 'Speaker Channel' Left ;;
+	channel.right) set -- 'Speaker Channel' Right ;;
+	output.speaker) set -- 'Output Route' Speaker ;;
+	output.jack) set -- 'Output Route' 'Line Out' ;;
+	esac
+	amixer -q -c amazonlidar cset name="$1" "$2" >/dev/null 2>&1
+}
+
 # -> "", or a note on when the change applies
 nudge() { # feature key
 	case $1.$2 in
 	dsp.*) killall -HUP lidar-dsp 2>/dev/null || echo " (applies when the speaker tuning runs)" ;;
 	visualizer.style) killall lidar-viz 2>/dev/null ;;	# init starts it again, with the new style
+	aux.mode) killall lidar-aux 2>/dev/null || echo " (applies when the aux service runs)" ;;	# as lidar-viz
+	speaker.*) apply_speaker "$2" || echo " (not applied: the sound card did not take it)" ;;
 	wifi.ssid | wifi.passphrase) echo " (applies when Wi-Fi next starts: lidar-wifi restart, or the web interface does it)" ;;
 	*) is_live "$1" "$2" || echo " (takes effect on next boot)" ;;
 	esac
@@ -378,12 +402,18 @@ pending)
 		fi
 	done
 	;;
+apply)
+	apply_speaker channel; c=$?
+	apply_speaker output || c=1
+	[ $c = 0 ] || echo "lidar-feature: the sound card did not take the speaker settings" >&2
+	exit $c
+	;;
 keep)
 	case $2 in /*) ;; *) echo "usage: lidar-feature keep <absolute dir>" >&2; exit 2 ;; esac
 	( flock 9 && keep_locked "$2" ) 9> /run/lidar-slot.lock
 	;;
 *)
-	sed -n '3,38p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '3,41p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 	;;
 esac

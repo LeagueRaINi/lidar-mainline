@@ -142,6 +142,10 @@ clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
 	-std=gnu11 -O2 -ffp-contract=fast -Wall -Wextra -Wno-nullability-completeness \
 	-s -o "$T/lidar-viz" /work/tools/lidar-viz.c -lasound -lm
 install -m755 "$T/lidar-viz" "$T/initramfs/usr/bin/lidar-viz"
+clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
+	-std=gnu11 -O2 -ffp-contract=fast -Wall -Wextra -Wno-nullability-completeness \
+	-s -o "$T/lidar-aux" /work/tools/lidar-aux.c -lasound -lm
+install -m755 "$T/lidar-aux" "$T/initramfs/usr/bin/lidar-aux"
 # Wake word detector and its "Hey Jarvis" model: mk-wakeword.sh fetches the
 # model and the sources of TensorFlow Lite Micro, pinned, and builds
 # lidar-wakeword against the sysroot like the tools above. The licence texts
@@ -375,7 +379,8 @@ install -D -m644 -t "$U/MediaTek/amazon-lidar" /work/ucm2/MediaTek/amazon-lidar/
 mkdir -p "$U/conf.d/amazon-lidar"
 ln -sf ../../MediaTek/amazon-lidar/amazon-lidar.conf "$U/conf.d/amazon-lidar/amazon-lidar.conf"
 
-# Named ALSA devices: the speaker, the microphones and the speaker reference.
+# Named ALSA devices: the speaker, the microphones, the speaker reference and
+# the line input.
 cat > "$T/initramfs/etc/asound.conf" <<'EOF'
 # The speaker goes through dmix so lidar-volume's silent keep-alive stream,
 # its feedback tone and every player can share it.
@@ -410,6 +415,15 @@ pcm.lidar_ref {
 	ipc_perm 0600
 	slave { pcm "hw:amazonlidar,2" channels 2 rate 48000 format S16_LE period_size 480 buffer_size 3840 }
 }
+# The 3.5 mm jack as line input (while the output route is Speaker). It shares
+# the codec's I2S bus with the speaker and so its sample width: S16_LE on the
+# plain speaker path, S32_LE with the speaker tuning (asound-dsp.conf).
+pcm.lidar_linein {
+	type dsnoop
+	ipc_key 7343
+	ipc_perm 0600
+	slave { pcm "hw:amazonlidar,3" channels 2 rate 48000 format S16_LE period_size 480 buffer_size 3840 }
+}
 EOF
 
 # With the speaker tuning (dsp feature) the mix goes into snd-aloop instead,
@@ -419,10 +433,12 @@ EOF
 sed -e 's|pcm "hw:amazonlidar,0"|pcm "hw:Loopback,0,0"|' \
     -e 's|period_size 1024|period_size 384|' \
     -e 's|buffer_size 8192|buffer_size 7680|' \
+    -e '/hw:amazonlidar,3/s|format S16_LE|format S32_LE|' \
 	"$T/initramfs/etc/asound.conf" > "$T/initramfs/usr/share/lidar/asound-dsp.conf"
 grep -q 'hw:Loopback,0,0' "$T/initramfs/usr/share/lidar/asound-dsp.conf"
 grep -q 'period_size 384' "$T/initramfs/usr/share/lidar/asound-dsp.conf"
 grep -q 'buffer_size 7680' "$T/initramfs/usr/share/lidar/asound-dsp.conf"
+grep -q 'amazonlidar,3.*S32_LE' "$T/initramfs/usr/share/lidar/asound-dsp.conf"
 
 # Login shells on the debug UART and the USB serial gadget, respawned by
 # BusyBox init, which also makes each tty the shell's controlling terminal.
@@ -522,6 +538,9 @@ done
 # verified microphone routing (PGA +35 dB), output driver gains as on
 # Amazon's firmware, speaker volume -40 dB.
 alsaucm -c hw:amazonlidar set _boot ''
+# Output (speaker or jack) and the speaker channel (lidar-feature settings
+# speaker), on the card's controls
+lidar-feature apply 2>/dev/kmsg
 # Speaker tuning (dsp): decided once, here, before any sound client starts.
 # Amazon's tuning for this speaker comes from the owner's Fire OS, or the
 # copy lidar keeps of it (lidar-fireos); without it, or without snd-aloop,
@@ -585,6 +604,13 @@ fi
 if lidar-feature enabled visualizer && [ -e /sys/class/leds/ring1:red/brightness ]; then
 	# the style is read at every start: a change restarts lidar-viz (lidar-feature)
 	echo '::respawn:/bin/sh -c '\''while [ ! -e /run/boot-done ] || pidof lidar-bootanim >/dev/null; do sleep 0.5; done; exec /usr/bin/lidar-viz -s $(lidar-feature get visualizer style)'\''' \
+		>> /etc/inittab
+fi
+# Line input on the speaker: once the boot is done, when the speaker path
+# (tuned or plain) and with it lidar_linein's sample width are settled.
+# The mode is read at every start: a change restarts lidar-aux (lidar-feature)
+if lidar-feature enabled aux; then
+	echo '::respawn:/bin/sh -c '\''while [ ! -e /run/boot-done ]; do sleep 0.5; done; exec /usr/bin/lidar-aux -m $(lidar-feature get aux mode)'\''' \
 		>> /etc/inittab
 fi
 # Wake word: lidar-voice into lidar-wakeword, once the boot is done (the

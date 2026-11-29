@@ -5,10 +5,11 @@
 Services sit on top of the base system, in two groups:
 
 - **Core** services make the device work on its own, as on stock: system
-  volume, LED ring, Wi-Fi, the Bluetooth speaker, the speaker tuning and the
-  boot animation. They are **on by default**. A system that brings its own
-  (its own volume handling or LED daemon, say) turns the matching service
-  off so the two do not fight over the same controls.
+  volume, LED ring, Wi-Fi, the Bluetooth speaker, the line input, the
+  speaker tuning and the boot animation. They are **on by default**. A
+  system that brings its own (its own volume handling or LED daemon, say)
+  turns the matching service off so the two do not fight over the same
+  controls.
 - **Extras** are for development and integration: everything on the USB
   port beyond the serial shell and network (web interface, telnet) and the
   Zigbee and Thread radio. They are **off by default**.
@@ -65,6 +66,7 @@ lidar-feature reset telnet         # back to the default (off)
 | `wifi` | core | on | Wi-Fi client: joins the network in the `wifi` settings at boot; the clock comes from NTP once online |
 | `bluetooth` | core | on | Bluetooth speaker for phones ([Bluetooth speaker](audio.md#bluetooth-speaker)) |
 | `dsp` | core | on | speaker tuning as on Fire OS ([Speaker tuning](audio.md#speaker-tuning)); needs the `volume` service and Amazon's tuning files (Fire OS on `system_a`, or lidar's copy), takes effect on reboot |
+| `aux` | core | on | plays the 3.5 mm line input on the speaker: as soon as music arrives there until 10 s of silence, or all the time with low latency for a TV (`aux mode`); the phone's or TV's volume sets the level, the Echo's works on top. With `speaker output jack` nothing plays ([Line-in](audio.md#line-in)) |
 | `webui` | core | on | web interface on port 80 of the USB network, with the first-run setup ([Web interface](webui.md)) |
 | `telnet` | extra | off | root shell without authentication on port 23 of the USB network (`169.254.7.2`) |
 | `zigbee` | extra | off | Zigbee coordinator for Home Assistant (ZHA) on TCP port 6638 ([Zigbee and Thread](#zigbee-and-thread)); runs alongside `thread` on the same radio |
@@ -78,8 +80,9 @@ lidar-feature reset telnet         # back to the default (off)
 Settings are refused if invalid, and a missing or invalid entry means the
 default. Most take effect on the next boot; the live ones apply at once,
 because what reads them does so where it uses them or is told: `dsp bass`,
-`mid`, `treble`, `boost`, `visualizer style` (the display restarts with
-it), `ring min_brightness`, `volume sound` and
+`mid`, `treble`, `boost`, `visualizer style` and `aux mode` (the display
+or the aux input restarts with it), `speaker channel` and `output` (set on
+the sound card), `ring min_brightness`, `volume sound` and
 `ring`, `bluetooth sound` and `pair_seconds`, and those the web interface
 applies itself (Wi-Fi network, API key, login). Init keeps a copy of
 `lidar.conf` as it was at boot (`/run/lidar.conf.boot`), so `lidar-feature
@@ -117,6 +120,9 @@ lidar-feature pending                     # what still waits for a reboot
 | `bluetooth pair_seconds` | 120 | 30-600 | how long pairing mode lasts |
 | `bluetooth sound` | `on` | `on`, `off` | a double blip every 3 s in pairing mode, a chime when a phone pairs or connects, a falling tone when pairing mode ends without one |
 | `visualizer style` | `level` | `level`, `spectrum` | `level`: an arc from LED 1 down both sides, green, yellow, red at the end, with a peak mark; longer with louder music and a higher volume. `spectrum`: 7 bands from 50 Hz to 10 kHz, mirrored, bass at LED 1 and treble opposite, red to violet |
+| `aux mode` | `auto` | `auto`, `tv` | `auto`: plays when music arrives at the jack (300 ms above the gate), 320 ms behind, stops after 10 s of silence. `tv`: plays the jack all the time, about 26 ms behind (about 76 ms with the speaker tuning), for a TV ([Line-in](audio.md#line-in)). Applies at once |
+| `speaker channel` | `stereo` | `stereo`, `left`, `right` | what the speaker plays of stereo sound, from every source: `stereo` mixes both channels, `left` or `right` plays only that one (two Echos as a stereo pair). The jack output always gets both. Applies at once and at boot (the card's `Speaker Channel` control) |
+| `speaker output` | `speaker` | `speaker`, `jack` | the card's `Output Route`: the speaker, or the 3.5 mm jack as line output in plain stereo. With `jack` the speaker is silent and the aux input off: speaker and jack share the one DAC, and the jack is either input or output. Applies at once and at boot |
 | `webui listen` | `usb` | `usb`, `any` | `usb`: the web interface only accepts connections on `usb0`; `any`: on every interface, Wi-Fi included |
 | `webui storage_mb` | 256 | 64-512 | RAM for uploaded songs, in MB (about 11 minutes of music per 128 MB), a RAM disk of its own; the library is cleared on reboot |
 | `webui setup_done` | `no` | `no`, `yes` | `yes`: the first-run setup of the web interface was finished. `no`: the web interface opens it for clients on the USB network |

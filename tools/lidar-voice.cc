@@ -166,6 +166,81 @@ Read read_period(snd_pcm_t *pcm, void *buf, size_t frame_bytes)
 }
 
 /*
+ * What the speaker makes of the reference (the stream on its way to the
+ * codec): the mix of both channels, one of them on both drivers (the card's
+ * "Speaker Channel"), or nothing while the 3.5 mm jack is the output
+ * ("Output Route" Line Out). Read at the start and on the value events of
+ * these two controls, which come once a change is complete: other controls
+ * change inside an Output Route change, which holds the card's controls for
+ * 500 ms, and a read then would stall the capture. Without the controls,
+ * the mix.
+ */
+struct SpeakerMix {
+	snd_ctl_t *ctl = nullptr;
+	float l = 0.5f, r = 0.5f;
+
+	SpeakerMix()
+	{
+		if (snd_ctl_open(&ctl, "hw:amazonlidar", SND_CTL_NONBLOCK) < 0) {
+			ctl = nullptr;
+			return;
+		}
+		if (snd_ctl_subscribe_events(ctl, 1) < 0) {
+			snd_ctl_close(ctl);
+			ctl = nullptr;
+			return;
+		}
+		update();
+	}
+	~SpeakerMix()
+	{
+		if (ctl)
+			snd_ctl_close(ctl);
+	}
+	int get(const char *name)
+	{
+		snd_ctl_elem_value_t *v;
+
+		snd_ctl_elem_value_alloca(&v);
+		snd_ctl_elem_value_set_interface(v, SND_CTL_ELEM_IFACE_MIXER);
+		snd_ctl_elem_value_set_name(v, name);
+		if (snd_ctl_elem_read(ctl, v) < 0)
+			return -1;
+		return static_cast<int>(snd_ctl_elem_value_get_enumerated(v, 0));
+	}
+	void update()
+	{
+		/* Output Route: Speaker, Line Out; Speaker Channel: Mix, Left, Right */
+		float on = get("Output Route") == 1 ? 0.0f : 1.0f;
+		int c = get("Speaker Channel");
+
+		l = on * (c == 1 ? 1.0f : c == 2 ? 0.0f : 0.5f);
+		r = on * (c == 2 ? 1.0f : c == 1 ? 0.0f : 0.5f);
+	}
+	/* never waits: the events queued so far */
+	void poll()
+	{
+		snd_ctl_event_t *ev;
+		bool changed = false;
+
+		if (!ctl)
+			return;
+		snd_ctl_event_alloca(&ev);
+		while (snd_ctl_read(ctl, ev) > 0) {
+			unsigned int mask = snd_ctl_event_elem_get_mask(ev);
+			const char *name = snd_ctl_event_elem_get_name(ev);
+
+			if (snd_ctl_event_get_type(ev) == SND_CTL_EVENT_ELEM &&
+			    mask != SND_CTL_EVENT_MASK_REMOVE && (mask & SND_CTL_EVENT_MASK_VALUE) &&
+			    (!strcmp(name, "Output Route") || !strcmp(name, "Speaker Channel")))
+				changed = true;
+		}
+		if (changed)
+			update();
+	}
+};
+
+/*
  * One period of the reference, without waiting: the loopback delivers
  * nothing while the speaker output is closed, and the reference is silence
  * then. A stream that overran or stopped is started again.
@@ -675,6 +750,7 @@ int main(int argc, char **argv)
 	float *clean_ptr[] = { clean.data() };
 	double ref_pow = 0, mic_pow = 0, out_pow = 0;
 	unsigned long hops = 0;
+	SpeakerMix spk;
 
 	/* after an overrun the mic history no longer joins up: start over */
 	auto reset = [&]() {
@@ -708,10 +784,11 @@ int main(int argc, char **argv)
 			break;
 		}
 		read_reference(ref, ref_buf.data());
+		spk.poll();
 
-		/* 48 -> 16 kHz, reference as the mono mix the speaker plays */
+		/* 48 -> 16 kHz, reference as the speaker plays it */
 		for (snd_pcm_uframes_t i = 0; i < kInFrames; i++)
-			in48[i] = (ref_buf[2 * i] + ref_buf[2 * i + 1]) / 65536.0f;
+			in48[i] = (spk.l * ref_buf[2 * i] + spk.r * ref_buf[2 * i + 1]) / 32768.0f;
 		dec[kMics].run(in48.data(), ch[kMics].data());
 		for (float v : ch[kMics])
 			ref_pow += v * v;

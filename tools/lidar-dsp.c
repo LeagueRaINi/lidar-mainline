@@ -12,7 +12,10 @@
  *
  * as reverse engineered from Fire OS's libasp.so. Stages that are a plain
  * delay or unity gain on stock (AVL for music, 0 dB crossover gain) are
- * left out.
+ * left out. The last step follows the card's "Speaker Channel" control
+ * (left or right instead of the mix), and on the "Output Route" Line Out
+ * (the 3.5 mm jack) the output is the plain stereo stream at the volume
+ * instead: that is no speaker (see chain_run).
  *
  * The user EQ is the owner's taste on top of the tuning: bass, mid and
  * treble (-6..6 dB) with the bands of stock's own UserEQ stage, and a
@@ -889,17 +892,114 @@ static void set_volume(double abs_db, double gain_db, int mute)
 	gain_target = mute ? 0 : db2lin(fmin(gain_db, 0));
 }
 
+/*
+ * The output stage follows the card: on the speaker route the tuned stream
+ * as the one speaker gets it, the mix of both channels or one of them on
+ * both ("Speaker Channel"); on the Line Out route (the 3.5 mm jack) plain
+ * stereo at the system volume, none of the speaker tuning. A change fades
+ * over 20 ms; the tuning keeps running meanwhile, so it is ready to fade
+ * back in. The codec applies the speaker channel too (also without
+ * lidar-dsp); on a stream mixed here that changes nothing.
+ */
+#define OUT_FADE	(1.0f / (0.02f * RATE))	/* per sample */
+
+static snd_ctl_t *ctl;
+static float out_l = 0.5f, out_r = 0.5f, out_jack;	/* now */
+static float want_l = 0.5f, want_r = 0.5f, want_jack;	/* where they go */
+
+static int ctl_enum(const char *name)
+{
+	snd_ctl_elem_value_t *v;
+
+	snd_ctl_elem_value_alloca(&v);
+	snd_ctl_elem_value_set_interface(v, SND_CTL_ELEM_IFACE_MIXER);
+	snd_ctl_elem_value_set_name(v, name);
+	if (snd_ctl_elem_read(ctl, v) < 0)
+		return -1;
+	return (int)snd_ctl_elem_value_get_enumerated(v, 0);
+}
+
+static void route_read(void)
+{
+	/* Output Route: Speaker, Line Out; Speaker Channel: Mix, Left, Right */
+	int jack = ctl_enum("Output Route") == 1, ch = ctl_enum("Speaker Channel");
+
+	want_l = ch == 1 ? 1 : ch == 2 ? 0 : 0.5f;
+	want_r = ch == 2 ? 1 : ch == 1 ? 0 : 0.5f;
+	if (jack != (want_jack > 0))
+		fprintf(stderr, "lidar-dsp: %s\n", jack ? "line out: plain stereo" : "speaker: tuned");
+	want_jack = jack;
+}
+
+/* the card of the playback PCM ("hw:amazonlidar,0" -> "hw:amazonlidar") */
+static void route_open(const char *play)
+{
+	char card[64];
+	size_t n = strcspn(play, ",");
+
+	snprintf(card, sizeof(card), "%.*s", (int)n, play);
+	if (snd_ctl_open(&ctl, card, SND_CTL_NONBLOCK) < 0 ||
+	    snd_ctl_subscribe_events(ctl, 1) < 0) {
+		fprintf(stderr, "lidar-dsp: %s: no controls, speaker output only\n", card);
+		if (ctl)
+			snd_ctl_close(ctl);
+		ctl = NULL;
+		return;
+	}
+	route_read();
+	out_l = want_l;
+	out_r = want_r;
+	out_jack = want_jack;
+}
+
+/*
+ * Only the value events of the two controls: other controls change inside
+ * an Output Route change, which holds the card's controls for its 500 ms of
+ * amplifier settling, and a read meanwhile would stall the loop. The events
+ * of these two come once their change is complete.
+ */
+static int route_event(const snd_ctl_event_t *ev)
+{
+	const char *name;
+
+	if (snd_ctl_event_get_type(ev) != SND_CTL_EVENT_ELEM ||
+	    snd_ctl_event_elem_get_mask(ev) == SND_CTL_EVENT_MASK_REMOVE ||
+	    !(snd_ctl_event_elem_get_mask(ev) & SND_CTL_EVENT_MASK_VALUE))
+		return 0;
+	name = snd_ctl_event_elem_get_name(ev);
+	return !strcmp(name, "Output Route") || !strcmp(name, "Speaker Channel");
+}
+
+static void route_poll(void)
+{
+	snd_ctl_event_t *ev;
+	int changed = 0;
+
+	if (!ctl)
+		return;
+	snd_ctl_event_alloca(&ev);
+	while (snd_ctl_read(ctl, ev) > 0)
+		changed |= route_event(ev);
+	if (changed)
+		route_read();
+}
+
+static float approach(float v, float to)
+{
+	return v < to ? fminf(v + OUT_FADE, to) : fmaxf(v - OUT_FADE, to);
+}
+
 /* in/out: FRAME stereo float samples, interleaved */
 static void chain_run(float *io)
 {
-	float l[FRAME], r[FRAME];
+	float l[FRAME], r[FRAME], pl[FRAME], pr[FRAME];
 	/* 5 ms volume ramp per sample */
 	const float k = 1 - expf(-1.0f / (0.005f * RATE));
 
 	for (int n = 0; n < FRAME; n++) {
 		gain += k * (gain_target - gain);
-		l[n] = io[2 * n] * gain;
-		r[n] = io[2 * n + 1] * gain;
+		l[n] = pl[n] = io[2 * n] * gain;
+		r[n] = pr[n] = io[2 * n + 1] * gain;
 	}
 	if (fir.enabled)
 		fir_run(&fir, l, r);
@@ -912,10 +1012,14 @@ static void chain_run(float *io)
 	if (mbcl.enabled)
 		mbcl_run(&mbcl, l, r);
 	for (int n = 0; n < FRAME; n++) {
-		/* OutputTrim clips; one internal speaker gets (L+R)/2 */
-		float m = 0.5f * (clampd(l[n], -1, 0.99997) + clampd(r[n], -1, 0.99997));
+		/* OutputTrim clips; one internal speaker gets (L+R)/2, or one side */
+		float m = out_l * clampd(l[n], -1, 0.99997) + out_r * clampd(r[n], -1, 0.99997);
 
-		io[2 * n] = io[2 * n + 1] = m;
+		io[2 * n] = (1 - out_jack) * m + out_jack * clampd(pl[n], -1, 0.99997);
+		io[2 * n + 1] = (1 - out_jack) * m + out_jack * clampd(pr[n], -1, 0.99997);
+		out_l = approach(out_l, want_l);
+		out_r = approach(out_r, want_r);
+		out_jack = approach(out_jack, want_jack);
 	}
 }
 
@@ -1058,6 +1162,7 @@ static int run_live(const char *cap, const char *play, const char *volfile,
 		fprintf(stderr, "lidar-dsp: %s: %s, retrying\n", cap, snd_strerror(err));
 		sleep(1);
 	}
+	route_open(play);
 	mlockall(MCL_CURRENT | MCL_FUTURE);
 	if (sched_setscheduler(0, SCHED_FIFO, &sp) < 0)
 		fprintf(stderr, "lidar-dsp: no SCHED_FIFO\n");
@@ -1101,6 +1206,7 @@ restart:
 		memmove(acc, acc + 2 * FRAME, have * 2 * sizeof(short));
 		if (++frames % 2 == 0)	/* 16 ms: volume and mute act at once */
 			read_volume(volfile);
+		route_poll();
 		if (reload) {	/* the settings changed */
 			reload = 0;
 			user_read();
@@ -1141,6 +1247,8 @@ restart:
 	announce(ready, 0);
 	snd_pcm_close(in);
 	snd_pcm_close(out);
+	if (ctl)
+		snd_ctl_close(ctl);
 	return 0;
 fail:
 	fprintf(stderr, "lidar-dsp: %s: %s\n", play, snd_strerror(err));

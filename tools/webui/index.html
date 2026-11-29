@@ -831,6 +831,11 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <ul class="rows" data-rows="volume.initial volume.max_attenuation volume.sound volume.keepalive svc:volume"></ul>
         <p class="note" data-i18n="snd.ringNote">Whether volume changes show on the ring is set under <a href="#ring">Light ring</a>.</p>
       </div>
+      <div class="card" data-optional>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-music"/></svg><span data-i18n="feature.aux">Aux input</span></h3>
+        <ul class="rows" data-rows="mode:aux speaker.channel speaker.output"></ul>
+        <p class="note" data-i18n="snd.pairNote">Stereo pair for a TV: split the TV's line output with a Y cable into the jacks of two Echos, set both to TV, one to Left and the other to Right. The speaker tuning adds about 50 ms; set it the same on both.</p>
+      </div>
       <div class="card" data-more="sound" hidden>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
@@ -1522,6 +1527,14 @@ const STRINGS = {
     'feature.volume': 'System volume',
     'feature.volume:help': 'One volume for the speaker: the buttons, phones and this page set it. Off: the speaker stays at the level the driver starts with.',
     'feature.dsp': 'Speaker tuning', 'feature.dsp:help': 'Off: the speaker plays untuned, and the tone controls have no effect.',
+    'feature.aux': 'Aux input',
+    'feature.aux:help': 'Music from the 3.5 mm jack plays on the speaker. The phone or TV volume sets the level, the Echo volume works on top.',
+    'aux.mode': 'Mode', 'aux.mode=off': 'Off', 'aux.mode=auto': 'Automatic', 'aux.mode=tv': 'TV',
+    'aux.mode:help': 'Automatic: plays when music arrives and stops after 10 s of silence, 0.3 s behind. TV: plays all the time, about 26 ms behind (76 ms with the speaker tuning), so speech stays in sync with the picture. Off takes effect after a reboot.',
+    'speaker.channel': 'Channel', 'speaker.channel=stereo': 'Stereo', 'speaker.channel=left': 'Left', 'speaker.channel=right': 'Right',
+    'speaker.channel:help': 'What the speaker plays of stereo sound, from every source. Stereo mixes both channels; Left or Right plays only that one. The jack output always gets both.',
+    'speaker.output': 'Output', 'speaker.output=speaker': 'Speaker', 'speaker.output=jack': '3.5 mm jack',
+    'speaker.output:help': 'With the jack, the speaker is silent and the aux input is off: they share the converter and the jack.',
     'feature.ring': 'Light ring', 'feature.ring:help': 'Red while the microphones are muted, volume changes, Bluetooth pairing mode.',
     'feature.bootanim': 'Start animation', 'feature.bootanim:help': 'The ring turns while the Echo starts.',
     'feature.visualizer': 'Sound display', 'feature.visualizer:help': 'Shows below the other displays of the ring.',
@@ -1646,6 +1659,7 @@ const STRINGS = {
     'snd.tone': 'Klangregelung', 'snd.flat': 'Neutral',
     'snd.toneNote': 'Wirkt zusätzlich zur Klangabstimmung. Änderungen hörst du sofort.',
     'snd.dspNote': 'Die Abstimmung, die dieser Lautsprecher unter Fire OS hat: lautstärkeabhängige Loudness, Bass, Kompressor und Limiter. Sie braucht die Abstimmungsdatei aus Fire OS (siehe <a href="#system">System</a>) und die Systemlautstärke; fehlt eins davon, spielt der Lautsprecher ohne Abstimmung.',
+    'snd.pairNote': 'Stereopaar am Fernseher: Teile den Line-Ausgang des Fernsehers mit einem Y-Kabel auf die Buchsen von zwei Echos auf, stelle beide auf TV, einen auf Links und den anderen auf Rechts. Die Klangabstimmung verzögert um etwa 50 ms; stelle sie bei beiden gleich ein.',
 
     'vc.lead': 'Weckwort, Sprachassistent und alles, was er dafür braucht.', 'vc.assistant': 'Assistent',
     'vc.key': 'Claude-API-Schlüssel',
@@ -1832,6 +1846,14 @@ const STRINGS = {
     'feature.volume': 'Systemlautstärke',
     'feature.volume:help': 'Eine Lautstärke für den Lautsprecher, gesteuert über die Tasten, Handys und diese Seite. Aus: Der Lautsprecher bleibt auf dem Pegel, mit dem der Treiber startet.',
     'feature.dsp': 'Klangabstimmung', 'feature.dsp:help': 'Aus: Der Lautsprecher spielt ohne Abstimmung, und die Klangregelung wirkt nicht.',
+    'feature.aux': 'AUX-Eingang',
+    'feature.aux:help': 'Musik von der 3,5-mm-Buchse spielt auf dem Lautsprecher. Den Pegel bestimmt die Lautstärke am Handy oder Fernseher, die Lautstärke des Echo wirkt zusätzlich.',
+    'aux.mode': 'Modus', 'aux.mode=off': 'Aus', 'aux.mode=auto': 'Automatisch', 'aux.mode=tv': 'TV',
+    'aux.mode:help': 'Automatisch: spielt, sobald Musik ankommt, und stoppt nach 10 Sekunden Stille, 0,3 s verzögert. TV: spielt ständig, etwa 26 ms verzögert (76 ms mit Klangabstimmung), damit Sprache zum Bild passt. Aus wirkt nach einem Neustart.',
+    'speaker.channel': 'Kanal', 'speaker.channel=stereo': 'Stereo', 'speaker.channel=left': 'Links', 'speaker.channel=right': 'Rechts',
+    'speaker.channel:help': 'Was der Lautsprecher von Stereoton spielt, aus jeder Quelle. Stereo mischt beide Kanäle; Links oder Rechts spielt nur diesen. Die Buchse bekommt immer beide.',
+    'speaker.output': 'Ausgabe', 'speaker.output=speaker': 'Lautsprecher', 'speaker.output=jack': '3,5-mm-Buchse',
+    'speaker.output:help': 'Mit der Buchse ist der Lautsprecher stumm und der AUX-Eingang aus: Sie teilen sich den Wandler und die Buchse.',
     'feature.ring': 'Lichtring', 'feature.ring:help': 'Rot bei stummgeschalteten Mikrofonen, dazu Lautstärkeänderungen und der Bluetooth-Kopplungsmodus.',
     'feature.bootanim': 'Startanimation', 'feature.bootanim:help': 'Der Ring dreht sich, während der Echo startet.',
     'feature.visualizer': 'Klanganzeige', 'feature.visualizer:help': 'Die anderen Anzeigen des Rings haben Vorrang.',
@@ -1942,6 +1964,7 @@ const STRINGS = {
     'api.badService': 'Ungültiger Dienst', 'api.cannotService': '{0} lässt sich nicht ändern',
     'api.unknown': 'Unbekannte Anfrage', 'api.dspLater': 'wirkt, sobald die Klangabstimmung läuft',
     'api.wifiLater': 'wirkt beim nächsten Start des WLANs',
+    'api.auxLater': 'wirkt, sobald der AUX-Eingang läuft', 'api.cardRefused': 'nicht übernommen: die Soundkarte hat es abgelehnt',
   },
 };
 let lang = document.documentElement.lang === 'de' ? 'de' : 'en';   /* chosen before the first paint */
@@ -2034,6 +2057,8 @@ const API_TEXT = [
   [/^unknown request$/, 'api.unknown'],
   [/^applies when the speaker tuning runs$/, 'api.dspLater'],
   [/^applies when Wi-Fi next starts/, 'api.wifiLater'],
+  [/^applies when the aux service runs$/, 'api.auxLater'],
+  [/^not applied: the sound card did not take it$/, 'api.cardRefused'],
 ];
 
 function apiText(msg) {
@@ -3088,7 +3113,7 @@ function initNetwork() {
    nothing the device offers is missing from the page. A change is sent at once and the row says what
    became of it: saved, or saved and waiting for a reboot (the device's answer says which). */
 
-const HOME = { volume: 'sound', dsp: 'sound', voice: 'voice', assistant: 'voice', ring: 'ring', visualizer: 'ring',
+const HOME = { volume: 'sound', dsp: 'sound', aux: 'sound', speaker: 'sound', voice: 'voice', assistant: 'voice', ring: 'ring', visualizer: 'ring',
   bootanim: 'ring', wifi: 'wifi', bluetooth: 'bluetooth', zigbee: 'home', thread: 'home', telnet: 'security' };
 
 /* Settings with a form of their own (joining a network, the API key, the login) and the page's own notes */
@@ -3244,6 +3269,42 @@ function serviceRow(s) {
     sw.disabled = false;
   });
   row.ctl.append(sw);
+  return row.li;
+}
+
+/* "mode:<service>": the service's switch and its setting "mode" as one choice with Off in front (aux: Off,
+   Automatic, TV). Off switches the service off; any other value sets the mode and switches it on. Without
+   the settings (not on the USB network) the plain switch shows. */
+function modeRow(svc, s) {
+  if (!s) return serviceRow(svc);
+  const name = s.feature + '.' + s.key, label = tv(name, s.key);
+  const row = configRow(label, tv(name + ':help', s.description),
+    'lidar-feature enable|disable ' + svc.name + ', lidar-feature set ' + s.feature + ' ' + s.key, 'feature.' + svc.name);
+  const value = () => svc.enabled ? s.value : 'off';
+  let busy = false;
+  const control = choiceControl((o) => tv(name + '=' + o, o), ['off', ...s.allowed.split('|')], async (v) => {
+    if (busy || v === value()) { control.show(value()); return; }
+    busy = true;
+    try {
+      let r;
+      if (v !== 'off' && v !== s.value) {
+        r = await api('set=' + encodeURIComponent(name), OCTET(v));
+        s.value = v;
+      }
+      if ((v !== 'off') !== svc.enabled) {
+        r = await api((v === 'off' ? 'disable=' : 'enable=') + encodeURIComponent(svc.name), true);
+        svc.enabled = v !== 'off';
+      }
+      row.done(r, t(v === 'off' ? 'com.off' : 'com.saved'), true);
+    } catch (err) {
+      row.fail(err);
+    }
+    busy = false;
+    control.show(value());
+  });
+  (control.input || control.node).setAttribute('aria-label', label);
+  control.show(value());
+  row.ctl.append(control.node);
   return row.li;
 }
 
@@ -3455,9 +3516,11 @@ function renderConfig(services, settings) {
   waits.clear();
   for (const list of document.querySelectorAll('[data-rows]')) {
     const names = list.dataset.rows.split(' ');
-    list.replaceChildren(...names.map((n) => service.has(n) ? serviceRow(service.get(n))
+    const mode = (n) => service.get('svc:' + n.slice(5)) && modeRow(service.get('svc:' + n.slice(5)), setting.get(n.slice(5) + '.mode'));
+    list.replaceChildren(...names.map((n) => n.startsWith('mode:') ? mode(n) : service.has(n) ? serviceRow(service.get(n))
       : setting.has(n) ? settingRow(setting.get(n)) : null).filter(Boolean));
     for (const n of names) placed.add(n);
+    for (const n of names) if (n.startsWith('mode:')) placed.add('svc:' + n.slice(5)).add(n.slice(5) + '.mode');
   }
   /* the rest, by category */
   const rest = new Map();

@@ -108,19 +108,31 @@ it (TM35 was checked). No UART input is needed, see [U-Boot behaviour](uboot.md#
   channel 6) and mics 1-6. Mic 7 also picks up narrow interference tones the
   other mics do not, so it needs filtering. Their frequencies differ between
   units: about 50 Hz, 130-144 Hz and 2.41 kHz on one, about 65, 120, 152 and
-  316 Hz on another. Capture channel 7 is the line-in, which has not been
-  tested with a real source.
+  316 Hz on another. Capture channel 7 (the fourth ADC's right input) is
+  unused: the line-in reaches it only as crosstalk.
 - **Speaker:** a two-way system. The DAC's left channel drives the woofer
   and its right channel the tweeter, through the crossover Amazon's firmware
   loads into the DAC biquads:
   - woofer: low-pass, -3.5 dB at 1 kHz, inverted polarity
   - tweeter: fourth order high-pass, -3.4 dB at 3 kHz
 
-  Both channels play the mono mix of the stream, from the line-out drivers.
-  The machine driver loads the filters whenever the output route is Speaker
-  (`DAC Biquad Coefficients`, `DAC Mono Mix Switch`), refuses the speaker
-  route if they cannot be set, and limits playback to 48 kHz, the rate the
-  coefficients are designed for. The DAC's MFP5 pin mutes the amplifier,
+  Both channels play the mono mix of the stream, or one channel of it
+  (`Speaker Channel`), from the line-out drivers. The machine driver loads
+  the filters whenever the output route is Speaker (`DAC Biquad
+  Coefficients`, `DAC Data Path`), refuses the speaker route if they cannot
+  be set, and limits playback to 48 kHz, the rate the coefficients are
+  designed for. The DAC's coefficient RAM takes writes only while the DACs
+  are powered down, so a filter change stayed unheard while a stream kept
+  them on (with the speaker tuning, always): after a route change to Line
+  Out the jack carried the woofer low-pass on the left and the tweeter
+  high-pass on the right. The codec driver now runs the DACs in adaptive
+  filter mode (page 44 register 1): it writes the buffer the DACs do not
+  use and requests a swap, which running DACs make at the next sample
+  (verified on the device by hand: both channels full band right after the
+  swap) and DACs that are off with their first one. Until the buffer flag
+  shows the swap the DACs stay muted, so the tweeter never plays
+  unfiltered. In adaptive mode, reads of the coefficient pages return the
+  buffer not in use, whichever pages are read. The DAC's MFP5 pin mutes the amplifier,
   which has no status output of its own. Measured with a USB microphone
   over the Echo: enabled unmuted, the amplifier pops loudly about 0.4 s
   after the enable; enabled muted it is silent, and an unmute is heard
@@ -140,9 +152,11 @@ it (TM35 was checked). No UART input is needed, see [U-Boot behaviour](uboot.md#
   I2C bus 2, also in the stock device tree, does not acknowledge any read
   on the tested unit, so it plays no part in the amplifier sequence.
 - **Line-out / headphones:** both channels work through the `Output Route`
-  control (GPIO109 low = jack, amp off), now from the headphone drivers in
-  plain stereo as on stock. Before that change every stream start made a
-  loud crack; it has not been re-tested since.
+  control (GPIO109 low = jack connected, amp off), now from the headphone drivers in
+  plain stereo as on stock: pass-through biquads, the stereo data path and,
+  with the speaker tuning, `lidar-dsp` passing the stream untuned. Before
+  the change to the headphone drivers every stream start made a loud
+  crack; it has not been re-tested since.
 - **Mic privacy:** the hardware latch is exposed as `SW_MUTE_DEVICE` (GPIO18)
   and the button as `KEY_MICMUTE` (GPIO108). Software can force privacy on
   through GPIO107 (active low). This is left released, and the line is free

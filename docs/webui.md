@@ -22,7 +22,12 @@ Each service switch and each setting sits in the category it belongs to:
 - **Sound:** the volume and its settings (`volume initial`,
   `max_attenuation`, `sound`, `keepalive`), the tone controls as sliders
   (`dsp bass`, `mid`, `treble`, `boost`, heard while they move; "Flat" puts
-  bass, mids and treble back to 0) and the `volume` and `dsp` services.
+  bass, mids and treble back to 0), the `volume` and `dsp` services, and
+  "Aux input": the mode as one choice, Off, Automatic or TV (Off switches
+  the `aux` service off, the others set `aux mode` and switch it on), the
+  channel (`speaker channel`: Stereo, Left, Right), the output
+  (`speaker output`: speaker or 3.5 mm jack; with the jack the speaker is
+  silent and the aux input off) and a note on the TV stereo pair.
 - **Voice:** the `assistant` and `voice` services, wake word, sensitivity,
   language (and the German voice with German), the Claude API key
   (write-only, with a test), the time zone (common ones by city, any other
