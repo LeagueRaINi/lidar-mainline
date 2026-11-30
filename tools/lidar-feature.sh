@@ -4,8 +4,8 @@
 # Core services make the device work on its own as on stock (volume, LED
 # ring, Wi-Fi, Bluetooth speaker, line input, speaker tuning, boot
 # animation) and are on by default; a system that brings its own can turn
-# them off. Extras are for development and integration (USB, Zigbee,
-# Thread), off by default.
+# them off. Extras (USB, Zigbee, Thread, AirPlay, sound display, voice) are
+# off by default.
 # Services do not require each other (except thread on wlan0, which needs
 # wifi): one that misses another falls back (see the descriptions) and logs it.
 #
@@ -57,6 +57,7 @@ thread extra 0 Thread border router: otbr-agent on the multi-PAN EFR32 radio, RE
 visualizer extra 0 sound display on the LED ring: spectrum or level of whatever the speaker plays, below the displays of the ring service
 assistant extra 0 voice assistant: timers, alarms, volume, music, time, date and the weather (English or German), spoken after the wake word and answered aloud with a local Piper voice (needs the voice service and a speech model from lidar-models; recognition and voice keep about 370 MB of RAM), or as text on /run/lidar-assistant.fifo. Needs the volume service; alarms and the time need the clock from the network (wifi), the weather also the place in the assistant settings
 voice extra 0 wake word: listens for "Hey Jarvis" with the beamformer on the seven microphones (lidar-wake), shows the direction on the LED ring and plays a chime; about one CPU core. Silent while the mics are muted
+airplay extra 0 AirPlay receiver: iPhones, iPads and Macs on the Wi-Fi network play on the speaker (Shairport Sync, AirPlay 2 compatible, announced over mDNS on Wi-Fi only); the sender volume is the system volume, up to its cap. Starting to play pauses Bluetooth phones and the song library; aux and later sounds mix in. Needs the wifi service
 '
 
 # feature key default allowed description
@@ -80,6 +81,7 @@ thread listen usb usb|any usb: REST API (no authentication) on usb0 only; any: o
 bluetooth name lidar label name phones show for the Echo
 bluetooth pair_seconds 120 30-600 how long the Echo stays visible and pairable after the action button was held 3 s
 bluetooth sound on on|off on: soft sounds while pairing mode runs, a chime when a phone pairs or connects, a falling tone when the mode ends without one
+airplay name lidar label name iPhones and Macs show for the Echo as an AirPlay speaker, without any % sign; applies at once (AirPlay restarts)
 visualizer style level spectrum|level level: arc from LED 1 down both sides, green to red, with a peak mark, longer with louder music and a higher volume; spectrum: 7 bands mirrored, bass at LED 1, treble opposite, red to violet
 aux mode auto auto|tv auto: plays when music arrives at the jack (opens after 300 ms, plays 0.3 s behind, stops after 10 s of silence); tv: plays the jack all the time with the least delay (about 26 ms, about 76 ms with the speaker tuning) for a TV, so speech stays in sync with the picture; applies at once
 speaker channel stereo stereo|left|right what the speaker plays of stereo sound (aux, Bluetooth, music, system sounds): stereo: both channels mixed, as it has one speaker; left or right: only that channel, for two Echos as a stereo pair. The jack output always gets both; applies at once
@@ -293,7 +295,7 @@ setting_value() { # feature key default allowed -> value in effect
 is_live() { # feature key
 	case $1.$2 in
 	dsp.* | visualizer.style | aux.mode | speaker.* | ring.min_brightness | \
-	volume.sound | volume.ring | bluetooth.sound | bluetooth.pair_seconds | \
+	volume.sound | volume.ring | bluetooth.sound | bluetooth.pair_seconds | airplay.name | \
 	wifi.ssid | wifi.passphrase | voice.api_key | webui.auth* | webui.setup_done | \
 	webui.fireos_image_saved | assistant.*) return 0 ;;
 	esac
@@ -321,6 +323,7 @@ nudge() { # feature key
 	dsp.*) killall -HUP lidar-dsp 2>/dev/null || echo " (applies when the speaker tuning runs)" ;;
 	visualizer.style) killall lidar-viz 2>/dev/null ;;	# init starts it again, with the new style
 	aux.mode) killall lidar-aux 2>/dev/null || echo " (applies when the aux service runs)" ;;	# as lidar-viz
+	airplay.name) killall shairport-sync 2>/dev/null || echo " (applies when AirPlay runs)" ;;	# init starts it again, with the new name
 	speaker.*) apply_speaker "$2" || echo " (not applied: the sound card did not take it)" ;;
 	wifi.ssid | wifi.passphrase) echo " (applies when Wi-Fi next starts: lidar-wifi restart, or the web interface does it)" ;;
 	*) is_live "$1" "$2" || echo " (takes effect on next boot)" ;;

@@ -12,6 +12,13 @@
 #                                             docs/install.md and the installer use
 #   lidar-release.txt                         version, kernel, Alpine packages
 #   lidar-voicecache-<voice>.tar              the phrase cache of each voice
+#   lidar-tts-src.tar.xz, lidar-airplay-src.tar.xz
+#                                             the source of what the image
+#                                             links from outside this tree
+#                                             under the GPL or LGPL (espeak-ng;
+#                                             NQPTP, FFmpeg, with Shairport
+#                                             Sync), as built: the pinned trees
+#                                             from /src and their build script
 #   SHA256SUMS
 #
 # It looks into the system image itself, not at the build's loose copies, and
@@ -96,6 +103,28 @@ fi
 mkdir -p "$REL"
 cp "$UBOOT" "$SYSTEM" "$REL/"
 for v in $VOICES; do cp "$OUT/lidar-voicecache-$v.tar" "$REL/"; done
+# The source of what the image links under the GPL or LGPL, from outside
+# this tree: each pinned tree the build used (git archive of the commit its
+# build script names) and that build script
+src_tar() { # out.tar.xz build-script name=COMMIT_VARIABLE...
+	local out=$1 script=$2 tar=$W/src.tar n v c t
+	shift 2
+	rm -f "$tar"
+	for n in "$@"; do
+		v=${n#*=}; n=${n%%=*}
+		c=$(sed -n "s/^$v=//p" "/work/$script")
+		t=/src/$n-$c
+		[ -n "$c" ] && [ "$(git -C "$t" rev-parse HEAD 2>/dev/null)" = "$c" ] ||
+			{ echo "mk-release: $t is not the tree $script builds ($v)" >&2; exit 1; }
+		git -C "$t" archive --format=tar --prefix="$n-$c/" HEAD > "$W/part.tar"
+		if [ -e "$tar" ]; then tar -Af "$tar" "$W/part.tar"; else mv "$W/part.tar" "$tar"; fi
+	done
+	tar -rf "$tar" -C /work "$script"
+	xz -T0 -6 -c "$tar" > "$REL/$out"
+}
+src_tar lidar-tts-src.tar.xz tools/lidar-tts/build.sh espeak-ng=ESPEAK_COMMIT
+src_tar lidar-airplay-src.tar.xz tools/lidar-airplay/build.sh shairport-sync=SPS_COMMIT \
+	nqptp=NQPTP_COMMIT FFmpeg=FFMPEG_COMMIT
 {
 	echo "lidar-mainline $VER"
 	[ -z "${LIDAR_COMMIT:-}" ] || echo "commit $LIDAR_COMMIT"
@@ -112,5 +141,6 @@ for v in $VOICES; do cp "$OUT/lidar-voicecache-$v.tar" "$REL/"; done
 			"$W/root/lib/apk/db/installed"
 	} | awk '!seen[$1]++' | sort
 } > "$REL/lidar-release.txt"
-(cd "$REL" && sha256sum lidar-uboot.img lidar-test-system.ext4 lidar-release.txt lidar-voicecache-*.tar > SHA256SUMS)
+(cd "$REL" && sha256sum lidar-uboot.img lidar-test-system.ext4 lidar-release.txt lidar-voicecache-*.tar \
+	lidar-*-src.tar.xz > SHA256SUMS)
 ls -la "$REL"

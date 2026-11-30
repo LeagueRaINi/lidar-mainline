@@ -94,7 +94,8 @@ said as text, one utterance per line on `/run/lidar-assistant.fifo`, and
 carries it out: volume and speaker mute (`lidar-volume`), named timers,
 alarms (once, on a weekday, weekdays, weekends or every day), time and
 date, the weather today and tomorrow (see Weather), pause, resume, next
-and previous (`lidar-bluetooth media`, also the web player), and "stop" for
+and previous (`lidar-bluetooth media`: Bluetooth phones, the web player and
+an AirPlay sender in a session), and "stop" for
 whatever rings or plays. English or German
 (`voice language`); the phrases it answers with and the words it listens
 for are in `/usr/share/lidar/assistant/<language>.txt`. What is said after

@@ -38,7 +38,10 @@ Wi-Fi, Bluetooth and the EFR32 UART.
 A tag `vMAJOR.MINOR.PATCH` (annotated; its message becomes the release
 notes) makes `.github/workflows/release.yml` build `lidar-uboot.img` and
 `lidar-test-system.ext4` in the container and open a draft release with
-them, `SHA256SUMS` and `lidar-release.txt` (kernel, Alpine packages). A
+them, `SHA256SUMS`, `lidar-release.txt` (kernel, Alpine packages) and the
+source of what the image links under the GPL or LGPL from outside this
+tree (`lidar-tts-src.tar.xz`: espeak-ng; `lidar-airplay-src.tar.xz`:
+Shairport Sync, NQPTP, FFmpeg; each with its build script). A
 suffix (`v1.3.0-rc.1`) marks a pre-release. The image reports its version
 in `/etc/lidar-release` (`local` for your own builds), and the web
 interface shows it.

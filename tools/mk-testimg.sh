@@ -29,13 +29,23 @@ tar -xzf "$T/$ROOTFS" -C "$T/initramfs"
 python3 /work/tools/alpine-fetch.py "$T/initramfs" alsa-utils i2c-tools evtest iw wpa_supplicant \
 	wireless-regdb busybox-extras uboot-tools webrtc-audio-processing-2 socat libgpiod cjson \
 	alsa-ucm-conf bluez-btmgmt bluez dbus bluez-alsa bluez-alsa-utils bluez-tools e2fsprogs-extra \
-	onnxruntime
+	onnxruntime avahi libplist libsodium libgcrypt libconfig popt su-exec
 # Package scripts do not run here: the system bus's own user, which dbus'
-# install script would add
+# install script would add, and the one avahi-daemon drops to
 grep -q '^messagebus:' "$T/initramfs/etc/passwd" ||
 	echo 'messagebus:x:100:101:messagebus:/run/dbus:/sbin/nologin' >> "$T/initramfs/etc/passwd"
 grep -q '^messagebus:' "$T/initramfs/etc/group" ||
 	echo 'messagebus:x:101:messagebus' >> "$T/initramfs/etc/group"
+grep -q '^avahi:' "$T/initramfs/etc/passwd" ||
+	echo 'avahi:x:102:102:avahi:/run/avahi-daemon:/sbin/nologin' >> "$T/initramfs/etc/passwd"
+grep -q '^avahi:' "$T/initramfs/etc/group" ||
+	echo 'avahi:x:102:avahi' >> "$T/initramfs/etc/group"
+# shairport-sync's own user (lidar-airplay starts it with su-exec), in the
+# audio group for the speaker
+grep -q '^shairport:' "$T/initramfs/etc/passwd" ||
+	echo 'shairport:x:103:18:shairport:/run/lidar-airplay:/sbin/nologin' >> "$T/initramfs/etc/passwd"
+# avahi's examples would announce an SSH server there is none of
+rm -f "$T"/initramfs/etc/avahi/services/*.service
 # fw_printenv/fw_setenv: U-Boot keeps its environment at the top of misc
 cat > "$T/initramfs/etc/fw_env.config" <<'EOF'
 /dev/disk/by-partlabel/misc 0x70000 0x10000
@@ -113,7 +123,8 @@ install -m755 "$T/lidar-listen" "$T/initramfs/usr/bin/lidar-listen"
 # for musl against an Alpine sysroot, cached per Alpine release in /src and
 # rebuilt when the package list or the lock changes.
 SYSROOT=/src/alpine-sysroot-$ALPINE
-SYSPKGS="musl-dev libstdc++-dev gcc alsa-lib-dev webrtc-audio-processing-2-dev cjson-dev openssl-dev onnxruntime-dev"
+SYSPKGS="musl-dev libstdc++-dev gcc alsa-lib-dev webrtc-audio-processing-2-dev cjson-dev openssl-dev onnxruntime-dev
+	libplist-dev libsodium-dev libgcrypt-dev libconfig-dev popt-dev avahi-dev util-linux-dev glib-dev"
 SYSKEY="$SYSPKGS $(sha256sum < $LOCK | cut -c1-16)"
 if [ "$(cat "$SYSROOT/.complete" 2>/dev/null)" != "$SYSKEY" ]; then
 	rm -rf "$SYSROOT"
@@ -178,6 +189,28 @@ bash /work/tools/lidar-tts/build.sh "$T/tts" "$SYSROOT"
 install -m755 "$T/tts/lidar-tts" "$T/tts/lidar-say" "$T/initramfs/usr/bin/"
 cp -r "$T/tts/espeak-ng-data" "$T/initramfs/usr/share/espeak-ng-data"
 install -D -m644 -t "$T/initramfs/usr/share/licenses/espeak-ng" "$T"/tts/licenses/*
+# AirPlay receiver (airplay feature): Shairport Sync for AirPlay 2 and NQPTP,
+# fetched pinned and built against the sysroot with a reduced FFmpeg linked
+# in; lidar-airplay runs them with avahi-daemon. The licence texts of the
+# three go beside them.
+bash /work/tools/lidar-airplay/build.sh "$T/airplay" "$SYSROOT"
+install -m755 "$T/airplay/shairport-sync" "$T/airplay/nqptp" "$T/initramfs/usr/bin/"
+install -D -m644 -t "$T/initramfs/usr/share/licenses/airplay" "$T"/airplay/licenses/*
+# Shairport Sync's D-Bus interface: its own user owns the name, root
+# (lidar-volume, lidar-bluetooth) controls the sender through it
+install -d "$T/initramfs/usr/share/dbus-1/system.d"
+cat > "$T/initramfs/usr/share/dbus-1/system.d/shairport-sync.conf" <<'EOF'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <policy user="shairport">
+    <allow own="org.gnome.ShairportSync"/>
+  </policy>
+  <policy user="root">
+    <allow send_destination="org.gnome.ShairportSync"/>
+  </policy>
+</busconfig>
+EOF
 install -D -m644 /work/tools/webui/index.html "$T/initramfs/usr/share/lidar/www/index.html"
 install -D -m755 /work/tools/webui/api.cgi "$T/initramfs/usr/share/lidar/www/cgi-bin/api"
 install -m755 /work/tools/lidar-radio.sh "$T/initramfs/usr/bin/lidar-radio"
@@ -193,6 +226,7 @@ install -m755 /work/tools/lidar-fireos.sh "$T/initramfs/usr/bin/lidar-fireos"
 install -m755 /work/tools/lidar-time.sh "$T/initramfs/usr/bin/lidar-time"
 install -m755 /work/tools/lidar-models.sh "$T/initramfs/usr/bin/lidar-models"
 install -m755 /work/tools/lidar-wake.sh "$T/initramfs/usr/bin/lidar-wake"
+install -m755 /work/tools/lidar-airplay.sh "$T/initramfs/usr/bin/lidar-airplay"
 # Thread border router: ot-br-posix, pinned, built for musl against the
 # sysroot like the tools above. Its sources (with submodules) are cached in
 # /src. The vendor and product name end up in the border agent's mDNS
@@ -288,14 +322,16 @@ EOF
 # The toolchain file predates the shared libcpc, hence the linker flags
 # here. -Wno-error=cpp: cpc-daemon includes <sys/errno.h>, a #warning in
 # musl, and inherits OpenThread's -Werror. The vendor bus's URL scheme is a
-# plain define without a CMake option.
+# plain define without a CMake option. ot-ctl goes without readline: its
+# probe finds any libedit the sysroot happens to carry (no headers) and
+# caches it, so both the choice and the cached library are set here.
 cmake -S $OTBR -B "$OB" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$OB/toolchain.cmake" \
 	-DCMAKE_BUILD_TYPE=MinSizeRel "-DCMAKE_C_FLAGS=-Wno-error=sign-compare -Wno-error=cpp" \
 	'-DCMAKE_CXX_FLAGS=-Wno-error=sign-compare -DOPENTHREAD_POSIX_CONFIG_SPINEL_VENDOR_INTERFACE_URL_PROTOCOL_NAME=\"spinel+cpc\"' \
 	"-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -s" -DBUILD_TESTING=OFF \
 	-DOTBR_VENDOR_NAME=lidar-mainline "-DOTBR_PRODUCT_NAME=Thread Border Router" \
 	-DOTBR_REST=ON -DOTBR_NAT64=OFF -DOTBR_NOTIFY_UPSTART=OFF -DOT_FIREWALL=OFF \
-	-DOT_MULTIPAN_RCP=ON -DOT_POSIX_RCP_VENDOR_BUS=ON \
+	-DOT_MULTIPAN_RCP=ON -DOT_POSIX_RCP_VENDOR_BUS=ON -DOT_READLINE=OFF -DREADLINE=READLINE-NOTFOUND \
 	-DOT_POSIX_CONFIG_RCP_VENDOR_INTERFACE="$OB/cpc-vendor/cpc_interface.cpp" \
 	-DOT_POSIX_CONFIG_RCP_VENDOR_DEPS_PACKAGE="$OB/cpc-vendor/posix_vendor_rcp.cmake" \
 	-DCPCD_SOURCE_DIR=$CPCD -DENABLE_ENCRYPTION=OFF -DCPCD_CONFIG_FILE_PATH=/etc/cpcd.conf > "$T/otbr.log" 2>&1 &&
@@ -383,10 +419,14 @@ ln -sf ../../MediaTek/amazon-lidar/amazon-lidar.conf "$U/conf.d/amazon-lidar/ama
 # the line input.
 cat > "$T/initramfs/etc/asound.conf" <<'EOF'
 # The speaker goes through dmix so lidar-volume's silent keep-alive stream,
-# its feedback tone and every player can share it.
+# its feedback tone and every player can share it. Its shared memory is
+# open to the audio group: shairport-sync (AirPlay) runs as a user of it,
+# everything else as root.
 pcm.lidar_dmix {
 	type dmix
 	ipc_key 2468
+	ipc_perm 0660
+	ipc_gid audio
 	slave {
 		pcm "hw:amazonlidar,0"
 		format S16_LE
@@ -560,6 +600,9 @@ elif lidar-feature enabled dsp; then
 		echo "lidar: no speaker tuning, speaker untuned" > /dev/kmsg
 	fi
 fi
+# The sound devices (the codec's and the loopback's, all there now) for the
+# audio group too, which shairport-sync's user is in
+[ ! -d /dev/snd ] || { chgrp -R audio /dev/snd && chmod g+rw /dev/snd/*; }
 # USB gadget on the pogo-pin port: serial shell + NCM network (169.254.7.2)
 g=/sys/kernel/config/usb_gadget/lidar
 if [ -d /sys/kernel/config/usb_gadget ] && [ -n "$(ls /sys/class/udc 2>/dev/null)" ]; then
@@ -651,15 +694,26 @@ if lidar-feature enabled thread; then
 			>> /etc/inittab
 	fi
 fi
-# Bluetooth speaker: the D-Bus system bus, bluetoothd, bluealsa and its
-# player, and lidar-bluetooth's daemon (pairing, action button, volume);
-# each waits for the one before, bluetoothd for the driver loaded below.
-if lidar-feature enabled bluetooth; then
+# The D-Bus system bus, for Bluetooth and AirPlay
+if lidar-feature enabled bluetooth || lidar-feature enabled airplay; then
 	mkdir -p /run/dbus
 	dbus-uuidgen --ensure
-	for s in 'dbus-daemon --system --nofork --nopidfile' 'lidar-bluetooth bluetoothd' \
-		'lidar-bluetooth bluealsa' 'lidar-bluetooth aplay' 'lidar-bluetooth daemon'; do
+	echo '::respawn:/usr/bin/dbus-daemon --system --nofork --nopidfile' >> /etc/inittab
+fi
+# Bluetooth speaker: bluetoothd, bluealsa and its player, and
+# lidar-bluetooth's daemon (pairing, action button, volume); each waits for
+# the one before, bluetoothd for the bus and the driver loaded below.
+if lidar-feature enabled bluetooth; then
+	for s in 'lidar-bluetooth bluetoothd' 'lidar-bluetooth bluealsa' 'lidar-bluetooth aplay' \
+		'lidar-bluetooth daemon'; do
 		echo "::respawn:/usr/bin/$s" >> /etc/inittab
+	done
+fi
+# AirPlay receiver: avahi-daemon (mDNS on wlan0), nqptp and shairport-sync,
+# once the boot is done and only if there is Wi-Fi (lidar-airplay)
+if lidar-feature enabled airplay; then
+	for s in avahi nqptp shairport; do
+		echo "::respawn:/usr/bin/lidar-airplay $s" >> /etc/inittab
 	done
 fi
 # Web interface: the player daemon, and httpd tied to usb0 unless the owner

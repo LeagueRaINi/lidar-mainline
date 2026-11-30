@@ -55,7 +55,10 @@ Each service switch and each setting sits in the category it belongs to:
 - **Wi-Fi:** status (network, signal, band, bit rate, addresses), a scan
   list to pick a network from, connect (saved as `wifi ssid` and `wifi
   passphrase` and joined at once, through `lidar-wifi`) and forget, the
-  `wifi` service and `wifi country`.
+  `wifi` service and `wifi country`, and "AirPlay": the `airplay` service
+  and `airplay name`, with a note on its volume and on what it pauses.
+  AirPlay sits here rather than under Bluetooth or Music because it is
+  reached over Wi-Fi and only works with it.
 - **Bluetooth:** with the `bluetooth` service (it loads the Bluetooth
   driver): power, the speaker's state, pairing mode on and off, the paired
   phones with a button to forget each, a scan of nearby devices (name,

@@ -29,9 +29,11 @@
 #        lidar-bluetooth devices          paired phones: address, connected
 #                                         (yes/no) and name, tab-separated
 #        lidar-bluetooth forget <address> remove a paired phone
-#        lidar-bluetooth media play|pause|next|previous
+#        lidar-bluetooth media play|pause|next|previous [no-airplay]
 #                                         every connected phone's player
-#                                         (AVRCP) and the web player
+#                                         (AVRCP), the web player and the
+#                                         AirPlay sender (lidar-airplay),
+#                                         unless no-airplay
 RUN=/run/lidar-bluetooth
 FIFO=$RUN.fifo
 PAIRING=$RUN.pairing
@@ -193,15 +195,17 @@ button_watch() {
 	}
 }
 
-# AVRCP to every connected phone (its player object), and the web
-# interface's player. Fails if it reached neither.
-media() { # play|pause|next|previous
+# AVRCP to every connected phone (its player object), the web interface's
+# player and, while a session runs, the AirPlay sender (through
+# shairport-sync's D-Bus interface; not with "no-airplay", which
+# lidar-airplay itself uses). Fails if it reached none.
+media() { # play|pause|next|previous [no-airplay]
 	case $1 in
 	play) m=Play; f=resume ;;
 	pause) m=Pause; f=pause ;;
 	next) m=Next; f=next ;;
 	previous) m=Previous; f=prev ;;
-	*) echo "usage: lidar-bluetooth media play|pause|next|previous" >&2; exit 2 ;;
+	*) echo "usage: lidar-bluetooth media play|pause|next|previous [no-airplay]" >&2; exit 2 ;;
 	esac
 	n=$(dbus-send --system --print-reply --dest=org.bluez / \
 		org.freedesktop.DBus.ObjectManager.GetManagedObjects 2>/dev/null |
@@ -211,6 +215,11 @@ media() { # play|pause|next|previous
 				org.bluez.MediaPlayer1.$m 2>/dev/null && echo "$p"
 		done | wc -l)
 	to_fifo /run/lidar-player.fifo $f && n=$((n + 1))
+	if [ "$2" != no-airplay ] && [ -e /run/lidar-airplay/active ] &&
+		dbus-send --system --print-reply --dest=org.gnome.ShairportSync /org/gnome/ShairportSync \
+			org.gnome.ShairportSync.RemoteControl.$m >/dev/null 2>&1; then
+		n=$((n + 1))
+	fi
 	[ "$n" -gt 0 ]
 }
 
@@ -348,7 +357,7 @@ pair)
 	*) echo "usage: lidar-bluetooth pair [stop]" >&2; exit 2 ;;
 	esac
 	;;
-media) media "$2" ;;
+media) media "$2" "$3" ;;
 status)
 	if ! bluetoothd_up >/dev/null; then
 		echo "bluetoothd: not running"
@@ -375,7 +384,7 @@ forget)
 	timeout 5 bluetoothctl remove "$2"
 	;;
 *)
-	sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 	;;
 esac

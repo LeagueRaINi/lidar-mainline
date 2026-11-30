@@ -5,6 +5,8 @@
 # changes feeds the same state:
 #   - a Bluetooth phone's volume (AVRCP absolute volume, through
 #     lidar-bluetooth: "bt <0-127>"), which also hears back;
+#   - an AirPlay sender's volume (through lidar-airplay: "airplay <dB>",
+#     -30 to 0, -144 muted), which also hears back while its session runs;
 #   - the volume buttons (hold to repeat; a short tone at the new level);
 #   - this command.
 #
@@ -34,7 +36,8 @@ REPEAT_DELAY=0.4	# held button: first repeat after this many seconds,
 REPEAT_EVERY=0.15	# then one step every this many seconds
 TONE=/usr/share/lidar/volume-tone.wav
 DSP=/run/lidar-dsp
-ECHO=150	# centiseconds the phone's events after a write count as its echo
+ECHO=150	# centiseconds a phone's or sender's events after a write count as its echo
+AIRPLAY=/run/lidar-airplay	# its "active" file: a session runs
 
 a=$(lidar-feature get volume max_attenuation 2>/dev/null)
 VMAX=$((127 - 2 * ${a:-20}))
@@ -44,10 +47,11 @@ now_cs() { # uptime in centiseconds
 	echo $(( ${u%.*} * 100 + 1${u#*.} - 100 ))
 }
 
-# Codec output, and the Bluetooth phone's copy so its slider follows changes
-# made here. Equal values are not written again; a change that came from
-# the phone does not go back to it. The phone answers a write with its own
-# rounding of it (an iPhone to 16 steps): for ECHO centiseconds after a
+# Codec output, and the copies of the Bluetooth phone and the AirPlay sender
+# so their sliders follow changes made here. Equal values are not written
+# again; a change that came from the phone (sender) does not go back to it.
+# The phone answers a write with its own rounding of it (an iPhone to 16
+# steps), and so does an AirPlay sender: for ECHO centiseconds after a
 # write, its events are taken as that echo and ignored. "show" puts the
 # volume on the LED ring.
 apply() {
@@ -84,8 +88,30 @@ apply() {
 			bt_echo=$(( $(now_cs) + ECHO ))
 		done
 	fi
+	# the AirPlay sender's slider, while a session runs (shairport-sync's
+	# D-Bus interface); a change while none runs goes there when the next
+	# one starts ("airplay-active"), if a sender has been heard before
+	if [ -z "$from_ap" ] && [ -d $AIRPLAY ]; then
+		v=$(ap_value)
+		if [ "$v" != "$ap_sent" ]; then
+			if [ -e $AIRPLAY/active ]; then ap_push "$v"; elif [ -n "$ap_sent" ]; then ap_dirty=1; fi
+		fi
+	fi
 	echo "$level $mute $VMAX" > $RUN.state
 	[ "$1" = show ] && show
+}
+
+# The sender's volume for the state: -144 (muted) while muted, otherwise
+# -30 dB at level 0 (silent) to 0 dB at the cap
+ap_value() {
+	if [ "$mute" = 1 ]; then echo -144.00
+	else awk -v l="$level" -v m="$VMAX" 'BEGIN { printf "%.2f\n", 30 * l / m - 30 }'; fi
+}
+
+ap_push() { # value
+	dbus-send --system --type=method_call --dest=org.gnome.ShairportSync /org/gnome/ShairportSync \
+		org.gnome.ShairportSync.RemoteControl.SetAirplayVolume double:"$1" 2>/dev/null &&
+		ap_sent=$1 && ap_dirty= && ap_echo=$(( $(now_cs) + ECHO ))
 }
 
 # The ring belongs to lidar-ring (the ring service); its FIFO is opened
@@ -213,6 +239,9 @@ daemon() {
 	level=$(clamp $(( (${p:-30} * VMAX + 50) / 100 )))
 	mute=0
 	bt_echo=0
+	ap_echo=0
+	ap_sent=
+	ap_dirty=
 	apply
 	buttons &
 	[ "$(lidar-feature get volume keepalive 2>/dev/null)" = off ] || keepalive &
@@ -231,6 +260,20 @@ daemon() {
 			[ "$arg" -le 127 ] || continue
 			level=$(clamp $(( (arg * VMAX + 63) / 127 ))); mute=0
 			from_bt=1; apply show; from_bt= ;;
+		airplay)	# the AirPlay sender's volume in dB, -144 muted (lidar-airplay)
+			[ "$(now_cs)" -lt "$ap_echo" ] && continue
+			case $arg in
+			-144 | -144.*) mute=1 ;;	# the level stays for unmuting
+			*)	l=$(awk -v v="$arg" -v m="$VMAX" 'BEGIN {
+					if (v !~ /^-?[0-9]+(\.[0-9]*)?$/) exit 1
+					v += 0; if (v < -30) v = -30; if (v > 0) v = 0
+					printf "%d\n", (v + 30) * m / 30 + 0.5 }') || continue
+				level=$(clamp "$l"); mute=0 ;;
+			esac
+			ap_sent=$(ap_value); ap_dirty=
+			from_ap=1; apply show; from_ap= ;;
+		airplay-active)	# a session started: what changed here since goes there
+			[ -n "$ap_dirty" ] && ap_push "$(ap_value)" ;;
 		refresh) apply ;;	# lidar-dsp started or stopped
 		tone)	# release: only if a hold moved the level since the press
 			[ "$level" != "$last_tone" ] && tone && last_tone=$level ;;
@@ -260,7 +303,7 @@ set)
 	;;
 up | down | mute | unmute | toggle) send "$1" ;;
 *)
-	sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '3,29p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 	;;
 esac

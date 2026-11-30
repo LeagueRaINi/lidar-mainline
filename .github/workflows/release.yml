@@ -74,7 +74,7 @@ jobs:
           - Zigbee and Thread: the radio firmware, `zigbeed` and `cpcd` are Silicon Labs' software under their MSLA and are only in images you build yourself (`efr32/README.md`).
           - The MT7668 Wi-Fi firmware and the speaker tuning: taken from your own unit's Fire OS on first boot, never distributed.
 
-          Source: this tag, on top of the Linux and U-Boot releases named in `build.sh`; Alpine Linux packages as listed in `lidar-release.txt`, with their sources in Alpine's aports tree. Linked into the voice tools at the commits pinned in `tools/lidar-stt/build.sh` and `tools/lidar-tts/build.sh`: sherpa-onnx v2.0.2 (Apache-2.0) and espeak-ng 724808c5 (GPL-3.0-or-later); their licence texts are in the image under `/usr/share/licenses`.
+          Source: this tag, on top of the Linux and U-Boot releases named in `build.sh`; Alpine Linux packages as listed in `lidar-release.txt`, with their sources in Alpine's aports tree. Linked into the voice tools at the commits pinned in `tools/lidar-stt/build.sh` and `tools/lidar-tts/build.sh`: sherpa-onnx v2.0.2 (Apache-2.0) and espeak-ng 724808c5 (GPL-3.0-or-later). Built into the AirPlay receiver at the commits pinned in `tools/lidar-airplay/build.sh`: Shairport Sync 5.6.3 (MIT), NQPTP 1.2.9 (GPL-2.0-only) and FFmpeg n8.1.3 (LGPL-2.1-or-later, linked statically). The source of espeak-ng (`lidar-tts-src.tar.xz`) and of the three AirPlay parts (`lidar-airplay-src.tar.xz`), as built and with their build scripts, is attached to this release; all licence texts are in the image under `/usr/share/licenses`.
           EOF
           echo "LIDAR_VERSION=$version" >> "$GITHUB_ENV"
           echo "version $version"
@@ -158,4 +158,5 @@ jobs:
           case $TAG in *-*) pre=--prerelease ;; esac
           gh release create "$TAG" --draft --verify-tag ${pre:+"$pre"} --title "lidar-mainline $TAG" \
             --notes-file notes.md \
-            lidar-uboot.img lidar-test-system.ext4 lidar-release.txt lidar-voicecache-*.tar SHA256SUMS
+            lidar-uboot.img lidar-test-system.ext4 lidar-release.txt lidar-voicecache-*.tar lidar-*-src.tar.xz \
+            SHA256SUMS

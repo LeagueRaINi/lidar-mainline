@@ -9,7 +9,8 @@ code here: the device must already run Kaeru LK, as installed by
 [`davidwatters/echo-plus-2-unlock`](https://github.com/davidwatters/echo-plus-2-unlock).
 
 On top of the kernel, a small Alpine-based system turns the Echo into a
-Bluetooth speaker with Fire OS's own speaker tuning, a light ring that shows
+Bluetooth speaker (and, as an extra, an AirPlay 2 compatible receiver) with
+Fire OS's own speaker tuning, a light ring that shows
 the volume, the talker's direction or the music, a Zigbee and Thread radio for
 Home Assistant, a web interface served by the Echo itself and an experimental
 voice assistant that listens on the device. No account, no app, no cloud
@@ -54,7 +55,7 @@ on an Echo yet; its caveats are listed there too.
 | Speaker | ✅ two-way crossover, Fire OS's speaker tuning, one system volume for buttons, phone and web interface |
 | 3.5 mm line-out | ⚠️ works; the start-of-stream crack is not re-tested |
 | Microphones | ✅ all 7 with the echo-cancellation reference; beamforming experimental |
-| Wi-Fi, Bluetooth | ✅ 2.4 and 5 GHz; Bluetooth speaker for phones (A2DP, SBC and AAC) |
+| Wi-Fi, Bluetooth | ✅ 2.4 and 5 GHz; Bluetooth speaker for phones (A2DP, SBC and AAC); 🧪 AirPlay 2 compatible receiver (Shairport Sync) |
 | Zigbee and Thread | ✅ both at once on the EFR32, for Home Assistant (images you build yourself only) |
 | LED ring, buttons, sensors | ✅ boot animation, mute red, volume arc, sound display; privacy latch; light and temperature sensors |
 | Web interface | ✅ status, music, every setting, first-run setup, optional login |
@@ -77,7 +78,7 @@ Every feature against stock Fire OS: [docs/status.md](docs/status.md).
 - [Services](docs/services.md): `lidar-feature`, every service and
   setting, files from Fire OS, LED ring, Zigbee and Thread.
 - [Audio](docs/audio.md): system volume, speaker tuning, Bluetooth
-  speaker, sound display.
+  speaker, AirPlay receiver, sound display.
 - [Web interface](docs/webui.md): views, API, first-run setup, login.
 - [Voice](docs/voice.md): wake word, assistant, Claude, speech models,
   recognition and output.

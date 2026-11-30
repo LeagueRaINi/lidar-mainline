@@ -41,8 +41,27 @@ Downloaded at build time and linked into `lidar-tts`: espeak-ng (commit
 `724808c5`, the one Piper 1.8 builds with; `GPL-3.0-or-later`, its
 ucd-tools too, with Unicode data under the Unicode licence), and its
 compiled data for English and German in `/usr/share/espeak-ng-data`;
-licence texts in `/usr/share/licenses/espeak-ng`.
+licence texts in `/usr/share/licenses/espeak-ng`. Its source as built
+(the pinned tree and `tools/lidar-tts/build.sh`) is attached to every
+release as `lidar-tts-src.tar.xz`.
 `libsherpa-onnx-c-api.so` is shared with `lidar-stt`.
+
+Downloaded at build time and built into the AirPlay receiver
+(`tools/lidar-airplay/build.sh`): Shairport Sync 5.6.3, of which only
+`MIT` parts and tinyhttp (BSD-style, its own `LICENSE`) are compiled (the
+`BSD-3-Clause` and ISC parts its `LICENSES` file lists are not built),
+NQPTP 1.2.9 (`GPL-2.0-only`) and FFmpeg n8.1.3 (`LGPL-2.1-or-later`,
+configured without any GPL part), of which only the AAC, ALAC and PCM
+decoders and the resampler are built, linked statically into
+`shairport-sync`. The sources of all three as built (the pinned trees and
+the build script, with which `shairport-sync` can be relinked against
+another FFmpeg as the LGPL asks) are attached to every release as
+`lidar-airplay-src.tar.xz`. Licence texts in `/usr/share/licenses/airplay`.
+No AAC patent licence comes with FFmpeg's decoder (nor with `fdk-aac`,
+below); where such patents still apply, that is the user's matter. The
+receiver is an independent implementation of the AirPlay protocol; AirPlay
+is a trademark of Apple Inc., and this project is not affiliated with or
+endorsed by Apple.
 
 Releases also carry `lidar-voicecache-<voice>.tar`: the assistant's fixed
 phrases rendered on the build host with the Piper voices `lidar-models`

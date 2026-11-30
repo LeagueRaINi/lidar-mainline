@@ -1174,7 +1174,7 @@ static const Tool TOOLS[] = {
 	{ "volume_mute", "Mute or unmute the speaker. The microphones cannot be changed.",
 	  { { "mute", ENUM, 0, 0, "on|off", true, "on: muted" } }, volume_mute },
 	{ "stop", "Stop a ringing alarm or timer; if nothing rings, pause the music.", {}, stop },
-	{ "media", "Control the music a phone plays over Bluetooth, and the song library.",
+	{ "media", "Control the music a phone plays over Bluetooth or AirPlay, and the song library.",
 	  { { "command", ENUM, 0, 0, "pause|resume|next|previous", true, "" } }, media },
 	{ "timer_set", "Start a timer. A timer with the same name is replaced.",
 	  { { "seconds", INT, 1, 86400, nullptr, true, "duration" },

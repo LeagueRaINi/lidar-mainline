@@ -647,6 +647,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".9" fill="currentColor"/><circle cx="4.8" cy="12" r=".9" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".9" fill="currentColor"/></symbol>
   <symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></symbol>
+  <symbol id="i-cast" viewBox="0 0 24 24"><rect x="3.5" y="5" width="9" height="14" rx="2"/><circle cx="8" cy="13.5" r="2.3"/><circle cx="8" cy="8.3" r=".8" fill="currentColor" stroke="none"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.8 7a7 7 0 0 1 0 10"/></symbol>
 </svg>
 
 <aside id="side">
@@ -1015,6 +1016,12 @@ body.login::before, body.login::after { left: 0; height: 560px; }
       <div class="card" data-optional>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sliders"/></svg><span data-i18n="com.settings">Settings</span></h3>
         <ul class="rows" data-rows="svc:wifi wifi.country"></ul>
+      </div>
+      <div class="card" data-optional>
+        <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-cast"/></svg>AirPlay</h3>
+        <p class="muted" data-i18n="wf.airplay">iPhones, iPads and Macs on this Wi-Fi network play on the Echo through Shairport Sync, an AirPlay 2 compatible receiver.</p>
+        <ul class="rows" data-rows="svc:airplay airplay.name"></ul>
+        <p class="note" data-i18n="wf.airplayNote">The volume slider on the iPhone or Mac is the Echo's volume, up to the limit under <a href="#sound">Sound</a>, and follows the buttons. Starting to play pauses Bluetooth phones and the song library; the aux input and sounds that start later play along.</p>
       </div>
       <div class="card" data-more="wifi" hidden>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
@@ -1578,6 +1585,7 @@ const STRINGS = {
     'feature.wifi': 'Wi-Fi',
     'feature.wifi:help': 'Joins the saved network at every start; the clock comes from the network. Needs the Wi-Fi firmware from Fire OS (System).',
     'feature.bluetooth': 'Bluetooth speaker', 'feature.bluetooth:help': 'Phones play on the Echo. Needs the Wi-Fi firmware from Fire OS (System).',
+    'feature.airplay': 'AirPlay receiver', 'feature.airplay:help': 'iPhones, iPads and Macs on the Wi-Fi network play on the Echo. Needs Wi-Fi.',
     'feature.zigbee': 'Zigbee coordinator', 'feature.zigbee:help': 'For Home Assistant (ZHA), on TCP port 6638.',
     'feature.thread': 'Thread border router', 'feature.thread:help': 'For Home Assistant, REST API on port 8081.',
     'feature.assistant': 'Voice assistant',
@@ -1611,6 +1619,7 @@ const STRINGS = {
     'bluetooth.name': 'Name', 'bluetooth.name:help': 'What phones show for the Echo.',
     'bluetooth.pair_seconds': 'Pairing time', 'bluetooth.pair_seconds:help': 'How long the Echo stays visible once pairing mode starts.',
     'bluetooth.sound': 'Sounds', 'bluetooth.sound:help': 'Soft sounds while pairing mode runs, a chime when a phone pairs or connects.',
+    'airplay.name': 'Name', 'airplay.name:help': 'What iPhones and Macs show for the Echo. A % sign is left out.',
     'zigbee.listen': 'Reachable from', 'zigbee.listen=usb': 'USB only', 'zigbee.listen=any': 'All networks',
     'zigbee.listen:help': 'Who may connect to the coordinator port.',
     'thread.infra': 'Home network', 'thread.infra=wlan0': 'Wi-Fi', 'thread.infra=usb0': 'USB',
@@ -1770,6 +1779,8 @@ const STRINGS = {
     'wf.savedNone': 'keins', 'wf.wpa2Only': 'Unterstützt werden nur WPA2-Personal-Netzwerke',
     'wf.noneFound': 'Keine Netzwerke gefunden', 'wf.lineBreaks': 'Zeilenumbrüche sind nicht erlaubt',
     'wf.joining': 'Gespeichert, verbinde mit {0}…', 'wf.forgetAsk': 'Wirklich entfernen?', 'wf.forgotten': 'Netzwerk entfernt',
+    'wf.airplay': 'iPhones, iPads und Macs in diesem WLAN spielen über Shairport Sync, einen AirPlay-2-kompatiblen Empfänger, auf dem Echo.',
+    'wf.airplayNote': 'Der Lautstärkeregler am iPhone oder Mac ist die Lautstärke des Echo, bis zur Lautstärkebegrenzung unter <a href="#sound">Klang</a>, und folgt den Tasten. Startest du die Wiedergabe, pausieren Bluetooth-Handys und die Bibliothek; der AUX-Eingang und später gestartete Töne laufen mit.',
 
     'bt.lead': 'Handys spielen auf dem Echo wie auf jedem Bluetooth-Lautsprecher.', 'bt.radio': 'Bluetooth-Funk',
     'bt.power': 'Bluetooth ein/aus', 'bt.addr': 'Adresse', 'bt.speaker': 'Lautsprecher', 'bt.paired': 'Gekoppelte Handys',
@@ -1909,6 +1920,7 @@ const STRINGS = {
     'feature.wifi': 'WLAN',
     'feature.wifi:help': 'Verbindet sich bei jedem Start mit dem gespeicherten Netzwerk; die Uhrzeit kommt aus dem Netz. Braucht die WLAN-Firmware aus Fire OS (System).',
     'feature.bluetooth': 'Bluetooth-Lautsprecher', 'feature.bluetooth:help': 'Handys spielen auf dem Echo. Braucht die WLAN-Firmware aus Fire OS (System).',
+    'feature.airplay': 'AirPlay-Empfänger', 'feature.airplay:help': 'iPhones, iPads und Macs im WLAN spielen auf dem Echo. Braucht WLAN.',
     'feature.zigbee': 'Zigbee-Koordinator', 'feature.zigbee:help': 'Für Home Assistant (ZHA), auf TCP-Port 6638.',
     'feature.thread': 'Thread-Border-Router', 'feature.thread:help': 'Für Home Assistant, REST API auf Port 8081.',
     'feature.assistant': 'Sprachassistent',
@@ -1942,6 +1954,7 @@ const STRINGS = {
     'bluetooth.name': 'Name', 'bluetooth.name:help': 'So sehen Handys den Echo.',
     'bluetooth.pair_seconds': 'Kopplungsdauer', 'bluetooth.pair_seconds:help': 'So lange bleibt der Echo sichtbar, wenn der Kopplungsmodus startet.',
     'bluetooth.sound': 'Töne', 'bluetooth.sound:help': 'Leise Töne im Kopplungsmodus und ein Signalton, wenn sich ein Handy koppelt oder verbindet.',
+    'airplay.name': 'Name', 'airplay.name:help': 'So sehen iPhones und Macs den Echo. Ein %-Zeichen fällt weg.',
     'zigbee.listen': 'Erreichbar über', 'zigbee.listen=usb': 'Nur USB', 'zigbee.listen=any': 'Alle Netzwerke',
     'zigbee.listen:help': 'Wer sich mit dem Port des Koordinators verbinden darf.',
     'thread.infra': 'Heimnetz', 'thread.infra=wlan0': 'WLAN', 'thread.infra=usb0': 'USB',
@@ -3163,7 +3176,7 @@ function initNetwork() {
    became of it: saved, or saved and waiting for a reboot (the device's answer says which). */
 
 const HOME = { volume: 'sound', dsp: 'sound', aux: 'sound', speaker: 'sound', voice: 'voice', assistant: 'voice', ring: 'ring', visualizer: 'ring',
-  bootanim: 'ring', wifi: 'wifi', bluetooth: 'bluetooth', zigbee: 'home', thread: 'home', telnet: 'security' };
+  bootanim: 'ring', wifi: 'wifi', airplay: 'wifi', bluetooth: 'bluetooth', zigbee: 'home', thread: 'home', telnet: 'security' };
 
 /* Settings with a form of their own (joining a network, the API key, the place for the weather, the login) and
    the page's own notes */

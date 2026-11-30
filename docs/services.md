@@ -11,8 +11,9 @@ Services sit on top of the base system, in two groups:
   turns the matching service off so the two do not fight over the same
   controls.
 - **Extras** are for development and integration: everything on the USB
-  port beyond the serial shell and network (web interface, telnet) and the
-  Zigbee and Thread radio. They are **off by default**.
+  port beyond the serial shell and network (web interface, telnet), the
+  Zigbee and Thread radio, and receivers and displays not everyone wants
+  (AirPlay, the sound display, the voice). They are **off by default**.
 
 Services do not require each other, with one exception: `thread` with
 `thread infra wlan0` (the default) needs `wifi` and does not start without
@@ -24,7 +25,8 @@ on, the Wi-Fi firmware is staged (from Fire OS on `system_a`, or lidar's
 copy of it: see Files from Fire OS) and the WLAN driver loads, which
 Bluetooth needs first; `wifi` off then only means no network is joined.
 Without the firmware there is neither, and the Bluetooth services wait
-quietly.
+quietly. `airplay` needs Wi-Fi too (it is announced on `wlan0` only);
+without a Wi-Fi interface it says so once and waits quietly.
 
 The former `wireless` service is now `wifi`: in `lidar.conf`,
 `feature.wireless` becomes `feature.wifi` and `wireless.ssid`,
@@ -74,6 +76,7 @@ lidar-feature reset telnet         # back to the default (off)
 | `visualizer` | extra | off | sound display on the LED ring ([Sound display](audio.md#sound-display)) |
 | `assistant` | extra | off | voice assistant core: timers, alarms, volume, music, time, date and the weather by typed command ([Assistant](voice.md#assistant)) |
 | `voice` | extra | off | wake word "Hey Jarvis" with the beamformer, direction on the ring, a chime; about one CPU core ([Wake word](voice.md#wake-word)) |
+| `airplay` | extra | off | AirPlay 2 compatible receiver for iPhones, iPads and Macs on the Wi-Fi network: Shairport Sync, NQPTP and avahi-daemon; the sender's volume is the system volume ([AirPlay receiver](audio.md#airplay-receiver)). Needs `wifi` |
 
 ## Settings
 
@@ -83,11 +86,12 @@ because what reads them does so where it uses them or is told: `dsp bass`,
 `mid`, `treble`, `boost`, `visualizer style` and `aux mode` (the display
 or the aux input restarts with it), `speaker channel` and `output` (set on
 the sound card), `ring min_brightness`, `volume sound` and
-`ring`, `bluetooth sound` and `pair_seconds`, and those the web interface
-applies itself (Wi-Fi network, API key, login). Init keeps a copy of
-`lidar.conf` as it was at boot (`/run/lidar.conf.boot`), so `lidar-feature
-pending` lists only changes that still differ from what runs: setting a
-value and back again leaves nothing to reboot for.
+`ring`, `bluetooth sound` and `pair_seconds`, `airplay name` (the AirPlay
+receiver restarts with it, which ends a session that plays), and those the
+web interface applies itself (Wi-Fi network, API key, login). Init keeps a
+copy of `lidar.conf` as it was at boot (`/run/lidar.conf.boot`), so
+`lidar-feature pending` lists only changes that still differ from what
+runs: setting a value and back again leaves nothing to reboot for.
 
 ```sh
 lidar-feature settings [feature]          # values in effect, defaults, allowed
@@ -119,6 +123,7 @@ lidar-feature pending                     # what still waits for a reboot
 | `bluetooth name` | `lidar` | 1-48 bytes | name phones show for the Echo |
 | `bluetooth pair_seconds` | 120 | 30-600 | how long pairing mode lasts |
 | `bluetooth sound` | `on` | `on`, `off` | a double blip every 3 s in pairing mode, a chime when a phone pairs or connects, a falling tone when pairing mode ends without one |
+| `airplay name` | `lidar` | 1-48 bytes | name iPhones, iPads and Macs show for the Echo as an AirPlay speaker; a `%` in it is left out. Applies at once (`shairport-sync` restarts) |
 | `visualizer style` | `level` | `level`, `spectrum` | `level`: an arc from LED 1 down both sides, green, yellow, red at the end, with a peak mark; longer with louder music and a higher volume. `spectrum`: 7 bands from 50 Hz to 10 kHz, mirrored, bass at LED 1 and treble opposite, red to violet |
 | `aux mode` | `auto` | `auto`, `tv` | `auto`: plays when music arrives at the jack (300 ms above the gate), 320 ms behind, stops after 10 s of silence. `tv`: plays the jack all the time, about 26 ms behind (about 76 ms with the speaker tuning), for a TV ([Line-in](audio.md#line-in)). Applies at once |
 | `speaker channel` | `stereo` | `stereo`, `left`, `right` | what the speaker plays of stereo sound, from every source: `stereo` mixes both channels, `left` or `right` plays only that one (two Echos as a stereo pair). The jack output always gets both. Applies at once and at boot (the card's `Speaker Channel` control) |
