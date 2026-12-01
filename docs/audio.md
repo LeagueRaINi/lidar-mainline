@@ -143,7 +143,7 @@ tuning, mixed with other sounds (`lidar-bluetooth`).
   has 16 steps); `lidar-volume` takes what comes back from the phone within
   1.5 s of its own write as that echo and ignores it. A real change on the
   phone inside those 1.5 s is lost the same way; the next one counts again.
-- Pairing keys live in `/var/lib/bluetooth`, bound from the booted slot
+- Pairing keys live in `/var/lib/bluetooth`, kept across reboots
   (`lidar-feature keep`). Paired phones are listed and removed in the web
   interface or with `lidar-bluetooth devices` and `lidar-bluetooth forget
   <address>`.

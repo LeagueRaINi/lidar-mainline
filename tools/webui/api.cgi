@@ -12,10 +12,11 @@
 # out.
 #
 # Everything that changes the device or reads more than its status (radios,
-# services, settings, logs, files, the Fire OS image, reboot) is "admin" and
-# only answered for clients on the USB network, even with "webui listen
-# any". Secrets (Wi-Fi passphrase, API key) go in only: no request returns
-# them.
+# services, settings, logs, files, the Fire OS image, updates, the data
+# partition and its backup, reboot) is "admin" and only answered for clients
+# on the USB network, even with "webui listen any". Secrets (Wi-Fi
+# passphrase, API key) go in only: no request returns them, but for the
+# owner's backup of settings and data (data_export).
 #
 # The owner may set a login (see "login" below): one PIN or password, asked
 # of the clients that are not on the USB network ("webui auth wifi") or of
@@ -555,8 +556,13 @@ ls_dir() {
 get_file() {
 	fpath "$val"
 	case $p in
-	/dev/* | /proc/kmsg | /proc/kcore | /proc/*/mem | /proc/*/pagemap | /sys/kernel/debug/* | /media/system/etc/lidar.conf* | /run/lidar.conf.boot*)
-		fail "not readable from here" ;;	# the last two: they hold the secrets
+	/dev/* | /proc/kmsg | /proc/kcore | /proc/*/mem | /proc/*/pagemap | /sys/kernel/debug/*)
+		fail "not readable from here" ;;
+	# the settings wherever they live (fpath resolved the link /etc/lidar.conf),
+	# their copy from boot and a restored backup waiting for the next boot:
+	# they hold the secrets
+	/etc/lidar.conf* | /media/system/etc/lidar.conf* | /media/data/etc/lidar.conf* | /media/data/.restore* | /run/lidar.conf.boot*)
+		fail "not readable from here" ;;
 	esac
 	[ -f "$p" ] || fail "not a regular file"
 	[ -r "$p" ] || fail "not readable"
@@ -631,6 +637,97 @@ fireos_import() {
 	hdr
 	c=false; case $out in *imported*) c=true ;; esac
 	printf '{"ok": true, "changed": %s, "message": "%s"}\n' $c "$(esc "${out#lidar-fireos: }")"
+}
+
+# ---------- updates and the data partition ----------
+
+# lidar-update status and lidar-data status (its keys as "data.<key>") as
+# one object: the release that runs, what keeps an update from starting, an
+# update under way, how the last one went, and the data partition. Why an
+# update failed is "failure": "error" is what every answer has for a request
+# that failed.
+update_status() {
+	{ lidar-update status; lidar-data status | sed 's/^/data./'; } 2>/dev/null | jesc | awk -F= '
+		function s(k) { return (k in v && v[k] != "") ? "\"" v[k] "\"" : "null" }
+		function n(k) { return (k in v && v[k] ~ /^[0-9]+$/) ? v[k] : "null" }
+		{ k = $1; x = substr($0, length(k) + 2) }
+		k == "blocker" { b = b (b == "" ? "" : ", ") "\"" x "\""; next }
+		{ v[k] = x }
+		END {
+			p = "null"
+			if ("progress" in v && split(v["progress"], a, " ") == 2)
+				p = sprintf("{\"bytes\": %.0f, \"total\": %.0f}", a[1], a[2])
+			# "<result> <version> <from> <time>"; <from> is empty without a release file
+			l = "null"
+			if ("last" in v && (c = split(v["last"], w, " ")) >= 3)
+				l = sprintf("{\"result\": \"%s\", \"version\": \"%s\", \"from\": \"%s\", \"time\": %.0f}",
+					w[1], w[2], c > 3 ? w[3] : "", w[c])
+			r = v["data.restore"] == "pending" ? "true" : "false"
+			printf "{\"version\": %s, \"slot\": %s, \"other_holds\": %s, \"latest\": %s, \"blockers\": [%s], \"phase\": %s, \"target\": %s,\n", \
+				s("version"), s("slot"), s("other_holds"), s("latest"), b, s("phase"), s("target")
+			printf " \"progress\": %s, \"failure\": %s, \"pending\": %s, \"last\": %s,\n", p, s("error"), s("pending"), l
+			printf " \"data\": {\"state\": %s, \"size_mb\": %s, \"free_mb\": %s, \"restore\": %s}}\n", \
+				s("data.state"), n("data.size_mb"), n("data.free_mb"), r
+		}'
+}
+
+# The newest release (lidar-update check asks GitHub: a few seconds)
+update_check() {
+	out=$(timeout 30 lidar-update check 2>&1) || {
+		out=${out##*lidar-update: }
+		fail "$(esc "${out:-the release server did not answer}")"
+	}
+	printf '{"latest": "%s"}\n' "$(esc "$out")"
+}
+
+# Starts lidar-update install ($val: the version, empty for the newest;
+# "&skip_image": --skip-image-backup). It runs for minutes, so only its
+# checks are waited for (--detach: it then goes on in a session of its own
+# with nothing open towards httpd), and the page follows it with "update".
+# What refuses an update (one already running, a blocker, no answer from
+# the release server) is the error of this request.
+update_install() {
+	case $val in '' | v[0-9]*.[0-9]*.[0-9]*) ;; *) fail "bad version" ;; esac
+	case $val in *[!A-Za-z0-9.-]*) fail "bad version" ;; esac
+	s=; case $QUERY_STRING in *'&skip_image'*) s=--skip-image-backup ;; esac
+	# shellcheck disable=SC2086 # $val and $s may be empty
+	out=$(timeout 30 lidar-update install --detach $val $s 2>&1 < /dev/null) || {
+		out=${out##*lidar-update: }
+		fail "$(esc "${out:-the update did not start}")"
+	}
+	ok
+}
+
+# Formats userdata for lidar (lidar-data init --erase), which erases what
+# Fire OS kept there: only as data_init=erase, after the page asked
+data_init() {
+	[ "$val" = erase ] || fail "data_init erases the userdata partition: send data_init=erase"
+	out=$(lidar-data init --erase 2>&1) || fail "$(esc "${out##*lidar-data: }")"
+	ok
+}
+
+# Settings and data as a tar archive (lidar-data export) for the owner to
+# keep; it holds the secrets in lidar.conf. Written to a file first, so a
+# failure is an answer rather than half a download.
+data_export() { # writes its own headers
+	t=/run/lidar-data-export.$$
+	trap 'rm -f "$t"' EXIT
+	out=$(umask 077; lidar-data export "$t" 2>&1) || fail "$(esc "${out##*lidar-data: }")"
+	printf 'Content-Type: application/x-tar\r\nContent-Disposition: attachment; filename="lidar-backup.tar"\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\nCache-Control: no-store\r\n\r\n'
+	cat "$t"
+}
+
+# body: a backup made by data_export, at most 64 MB as lidar-data takes;
+# lidar-data import checks it and stages it for the next boot
+data_import() {
+	body_len 67108864
+	[ "$len" -gt 0 ] || fail "empty upload"
+	t=/run/lidar-data-import.$$
+	trap 'rm -f "$t"' EXIT
+	(umask 077; head -c "$len" > "$t")
+	[ "$(stat -c %s "$t")" = "$len" ] || fail "incomplete upload"
+	out=$(lidar-data import "$t" 2>&1) || fail "$(esc "${out##*lidar-data: }")"
+	ok
 }
 
 # ---------- login ----------
@@ -856,12 +953,12 @@ setup | login) ;;
 esac
 
 # downloads write their own headers, and these may set a cookie
-case $key in file | fireos_export | fireos_image | login | logout | auth_set) ;; *) hdr ;; esac
+case $key in file | fireos_export | fireos_image | data_export | login | logout | auth_set) ;; *) hdr ;; esac
 
 case $key in
 stats | player | songs | services | network | setup) ;;
-wifi_scan | bt_scan | bt_devices | log | procs | system | settings | pending | ls | file | fireos | fireos_export | fireos_image | voice_key | voice) admin ;;
-upload | wifi_connect | set | fireos_import | login | auth_set | assistant_say)
+wifi_scan | bt_scan | bt_devices | log | procs | system | settings | pending | ls | file | fireos | fireos_export | fireos_image | update | data_export | voice_key | voice) admin ;;
+upload | wifi_connect | set | fireos_import | data_import | login | auth_set | assistant_say)
 	[ "$REQUEST_METHOD" = POST ] && [ "$CONTENT_TYPE" = application/octet-stream ] ||
 		fail "$key needs POST with application/octet-stream"
 	case $key in upload | login) ;; *) admin ;; esac
@@ -869,7 +966,7 @@ upload | wifi_connect | set | fireos_import | login | auth_set | assistant_say)
 *)
 	[ "$REQUEST_METHOD" = POST ] && [ "$CONTENT_TYPE" = application/json ] ||
 		fail "commands need POST with application/json"
-	case $key in wifi_forget | bt_power | bt_pair | bt_forget | enable | disable | unset | reboot | voice_key_test) admin ;; esac
+	case $key in wifi_forget | bt_power | bt_pair | bt_forget | enable | disable | unset | reboot | voice_key_test | update_check | update_install | data_init) admin ;; esac
 	;;
 esac
 
@@ -964,6 +1061,12 @@ fireos) fireos_status ;;
 fireos_export) fireos_export ;;
 fireos_import) fireos_import ;;
 fireos_image) fireos_image ;;
+update) update_status ;;
+update_check) update_check ;;
+update_install) update_install ;;
+data_init) data_init ;;
+data_export) data_export ;;
+data_import) data_import ;;
 setup) setup_state ;;
 login) login ;;
 logout) logout ;;

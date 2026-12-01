@@ -62,7 +62,9 @@ decompression.
   /dev/disk/by-partlabel/misc 0x60000 0x10000
   ```
 
-  To update, write the inactive slot, then run
+  `lidar-update` does this from the running system (see
+  [services](services.md#data-partition-backup-and-updates)). By hand:
+  write the inactive slot, then run
   `fw_setenv lidar_slot b; fw_setenv upgrade_available 1; fw_setenv bootcount 0`
   and reboot. Confirm the boot from userspace with
   `fw_setenv upgrade_available 0; fw_setenv bootcount 0`.

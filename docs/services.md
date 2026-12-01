@@ -35,16 +35,17 @@ Its `wireless bluetooth` setting is gone: the `bluetooth` service, now on
 by default, decides (`lidar-feature disable bluetooth` keeps the radio
 off).
 
-The switches and settings live in `/etc/lidar.conf` on the root filesystem
-of the slot that booted, one `key=value` per line: `feature.<name>=0|1` and
-`<name>.<key>=<value>`. This file belongs to the OS. The U-Boot environment
-in `misc` only holds boot state (`lidar_slot`, `bootcount`,
-`upgrade_available`). Because the file is per slot, an updater that wants
-to keep the owner's choices copies it into the new slot.
+The switches and settings live in `lidar.conf`, one `key=value` per line:
+`feature.<name>=0|1` and `<name>.<key>=<value>`. `/etc/lidar.conf` is a
+link to it: on the data partition if there is one (see [Data partition,
+backup and updates](#data-partition-backup-and-updates)), otherwise in
+`/etc` on the root filesystem of the slot that booted. This file belongs
+to the OS. The U-Boot environment in `misc` only holds boot state
+(`lidar_slot`, `bootcount`, `upgrade_available`).
 
 Earlier builds stored these in the U-Boot environment
 (`lidar_feature_*`, `lidar_setting_*`); those variables are ignored now.
-Flashing a slot's image replaces its `/etc/lidar.conf`, so the image's
+Without a data partition, flashing a slot's image replaces its `/etc/lidar.conf`, so the image's
 choices (telnet included) come back. Changing a service needs a shell on
 the device, or editing the file in the image before flashing.
 
@@ -172,16 +173,74 @@ lidar-feature pending                     # what still waits for a reboot
   stock), so it starts at 1970 on every boot. `lidar-time` sets the last
   time it saved before the services start, and BusyBox `ntpd` sets the
   real time from `pool.ntp.org` once there is a default route and a DNS
-  server; every sync is saved on the booted slot. Verified on hardware:
+  server; every sync is saved (`/var/lib/lidar-time`). Verified on hardware:
   the saved time at 2.7 s after boot, NTP at 10 s over Wi-Fi. The clock
   runs in UTC.
+
+## Data partition, backup and updates
+
+What has to survive lives in two places: the settings (`lidar.conf`) and
+the services' data under `/var/lib` (Bluetooth pairings, the copy of the
+Fire OS files, Zigbee and Thread networks, alarms, the saved clock, the
+speech models), which `lidar-feature keep <dir>` binds from wherever it is
+kept.
+
+- **Without a data partition** that is the filesystem of the booted slot
+  (mounted read-only at `/media/system`, writable underneath). Flashing or
+  updating the slot replaces all of it.
+- **With one** it is the GPT partition `userdata` (4.7 GB), ext4 with the
+  label `lidar-data`, mounted at `/media/data` (`nosuid,nodev,noexec`).
+  Both slots share it, and an update leaves it alone. `lidar-data init
+  --erase` formats it, which erases what Fire OS kept there (its own
+  settings and account data; Fire OS itself on `system_a` is not touched).
+  The next boot moves the settings and data over from the slot, once
+  (`.migrated` marks it done), and removes the data from the slot; the
+  slot's `lidar.conf` stays as what applies should the partition ever be
+  gone. `lidar-data status` shows the state.
+- **Backup:** `lidar-data export <file>` writes the settings and the data
+  without the speech models as a tar archive (it holds the secrets in
+  `lidar.conf` and the pairing keys: keep it private). `lidar-data import
+  <file>` checks such an archive (plain files and directories only, under
+  `etc/lidar.conf` and `var/lib/<name>`) and stages it on the data
+  partition; the next boot replaces the settings and each data directory
+  the backup holds, before any service starts.
+- **Updates:** `lidar-update install` writes a release's image onto the
+  slot that is not running, reads it back and compares it with the
+  checksum in the release's `SHA256SUMS`, checks that the filesystem has
+  its boot files, and only then tells U-Boot to try that slot
+  (`lidar_slot`, `upgrade_available=1`, `bootcount=0`). After the restart
+  the new system confirms itself 30 s after its boot is done
+  (`lidar-update confirm`, from init). If it does not get that far three
+  times in a row, or the slot does not load at all, U-Boot goes back to
+  the slot that ran before, and `lidar-update status` says so
+  (`last=rolled_back ...`). A kernel that hangs without restarting needs
+  the power pulled for each of those three tries: there is no watchdog.
+  - The files come from GitHub over HTTPS with the certificate checked
+    (`lidar-fetch`; BusyBox `wget` does not check certificates).
+    `lidar-update check` asks for the newest release.
+  - `lidar-update install --file <image>` installs an image you built.
+  - An update needs the data partition: the settings would otherwise stay
+    behind on the old slot.
+  - The first update of an Echo installed on `system_b` overwrites Fire OS
+    on `system_a` for good. It only starts when lidar's copy of the Fire OS
+    files is complete and the owner confirmed in the web interface that
+    the full image of `system_a` is saved (`webui fireos_image_saved`), or
+    with `--skip-image-backup`.
+  - U-Boot (`boot_a`) is not updated this way.
+- **Verified on hardware:** setting up the data partition and the move at
+  the next boot; export, import (refusing an archive with links and one
+  with foreign members) and the restore at boot; an update from an image
+  file onto `system_a` and back onto `system_b`, each confirmed 37 s after
+  boot; the fall-back when the new slot has no `extlinux.conf` (U-Boot
+  boots the other slot at once) and when the new system is restarted three
+  times before it confirms (the fourth start is the old slot again).
 
 ## Files from Fire OS
 
 Two things lidar cannot ship, because they are Amazon's and not
 redistributable, come from the owner's Fire OS: the Wi-Fi firmware (which
 Bluetooth needs too) and the speaker tuning. `lidar-fireos` keeps a copy of
-both on the booted slot (`/var/lib/lidar-fireos`, like the pairing keys):
+both (`/var/lib/lidar-fireos`, like the pairing keys):
 at every boot it refreshes the copy from `system_a`, writing only what
 changed, and stages the copy. Once it exists, a wiped `system_a` no longer
 matters.
@@ -268,7 +327,7 @@ Either service runs alone or both together.
   running.
 - The networks (keys, frame counters, tables) live in `/var/lib/zigbee`
   (zigbeed's `host_token.nvm`) and `/var/lib/thread`, bound from the same
-  directories on the booted slot. The slot's filesystem is writable
+  directories on the data partition, or without one on the booted slot. The slot's filesystem is writable
   underneath, but its mount at `/media/system` stays read-only, so these
   directories are the only places written; `lidar-feature` switches only its
   own mount's flag when it writes.

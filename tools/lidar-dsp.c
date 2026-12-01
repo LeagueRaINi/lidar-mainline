@@ -757,7 +757,7 @@ static struct user {
 	struct biquad q[3], old[3];
 } user = { .g = 1 };
 
-static const char *conf = "/media/system/etc/lidar.conf";
+static const char *conf = "/etc/lidar.conf";
 
 /* an integer as lidar-feature accepts it: "-6".."6" without "-0" */
 static int user_value(const char *s, int lo)

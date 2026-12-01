@@ -121,7 +121,7 @@ ap_push() { # value
 opts() {
 	# mtime and inode: lidar-feature replaces the file, so two changes
 	# within one second still differ
-	m=$(stat -c '%Y %i' /media/system/etc/lidar.conf 2>/dev/null)
+	m=$(stat -L -c '%Y %i' /etc/lidar.conf 2>/dev/null)
 	[ "$m" = "$opts_m" ] && return
 	opts_m=$m
 	ring_on=$(lidar-feature get volume ring 2>/dev/null)

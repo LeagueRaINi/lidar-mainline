@@ -12,7 +12,7 @@ hardware · 🛠️ planned · ➖ not planned. Details are under [Hardware stat
 |---|---|---|
 | **Boot and system** | | |
 | Bootloader | Amazon LK | ✅ U-Boot as a second stage after LK, USB fastboot, no UART input needed |
-| Updates with automatic fallback | ✅ Amazon OTA | ✅ A/B slots with bootcount fallback (verified on hardware) |
+| Updates with automatic fallback | ✅ Amazon OTA | ✅ A/B slots with bootcount fallback, `lidar-update` installs a release onto the other slot (fall-back verified on hardware; the download itself not yet) |
 | Recovery | ✅ | ✅ Kaeru fastboot (Action) and U-Boot fastboot (Volume Up) |
 | Previous boot's log after a crash | ✅ ram_console | ✅ pstore console and panic logs |
 | eMMC | ✅ | ✅ HS200 |

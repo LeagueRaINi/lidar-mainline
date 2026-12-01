@@ -86,6 +86,9 @@ button:disabled { opacity: .45; cursor: default; }
 .pri { background: var(--accent); color: var(--on-accent); }
 .pri:not(:disabled) { box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--accent) 85%, transparent); }
 .pri:hover:not(:disabled) { background: var(--accent-h); }
+/* the confirm button of a question about something that cannot be undone */
+.pri.bad, .pri.bad:hover:not(:disabled) { background: var(--bad-solid); color: #fff; }
+.pri.bad:not(:disabled) { box-shadow: 0 8px 24px -12px var(--bad-solid); }
 .ghost { background: transparent; }
 .danger { color: var(--bad); }
 .ib { width: 36px; padding: 0; flex: none; }
@@ -206,7 +209,7 @@ h2 { font-size: clamp(1.75rem, 2.5vw, 2.2rem); font-weight: 750; letter-spacing:
 @media (prefers-reduced-motion: reduce) { .spin { background: var(--busy); border-top-color: var(--busy); } }
 #cpu-tts { margin: 2px 0 0; }
 #pending { position: sticky; top: 12px; z-index: 4; box-shadow: var(--lift), 0 10px 30px -14px var(--shade); }
-#pending button { background: rgba(127, 127, 127, .16); color: inherit; }
+#pending button, #wz-reboot button { background: rgba(127, 127, 127, .16); color: inherit; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; max-width: min(90vw, 480px);
   padding: 11px 18px; border-radius: 12px; background: var(--bad-solid); color: #fff; font-weight: 500;
   box-shadow: 0 16px 40px -14px rgba(0, 0, 0, .5); }
@@ -268,6 +271,9 @@ h4 { font-size: .7rem; font-weight: 700; letter-spacing: .13em; text-transform: 
 .meter { height: 6px; margin: 10px 0 16px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .meter > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--glow));
   transition: width .3s; }
+/* an update under way: an indeterminate meter while the size is unknown or the image is checked */
+.meter.ind > div { width: 30%; animation: meter-ind 1.4s ease-in-out infinite; }
+@keyframes meter-ind { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .big { font-size: 2.1rem; font-weight: 740; line-height: 1.15; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .note { margin-top: 12px; color: var(--muted); font-size: .85rem; }
@@ -539,6 +545,21 @@ body.setup nav, body.setup #pending { display: none; }
 .wz-foot { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-top: 18px;
   border-top: 1px solid var(--line); }
 .wz-foot button { min-height: 40px; padding: 0 18px; border-radius: 11px; }
+
+/* System: updates, the data partition and its backup */
+#upd-card .callout, #data-card .callout { margin: 12px 0; }
+/* until ?update answers, or when it failed: one status line in place of the values */
+.load { display: none; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: .8rem; }
+[data-status] > .load { display: flex; }
+#upd-card[data-status] > :not(.ch, .load), [data-status] > .ch > .pill,
+#data-card[data-status] > :is(#data-ready, #data-unused, #data-pending, #data-none, #data-restore-need, #data-restore) { display: none; }
+#upd-card .check, #fireos-image-box .check { margin-top: 12px; }
+#upd-todo { margin-top: 14px; }
+/* backup buttons are named by what they hold, which runs long in German: they wrap rather than overflow */
+:is(#data-card, #fireos-card) .bar button { max-width: 100%; padding-block: 6px; white-space: normal; text-align: center; }
+#upd-run .meter { margin: 10px 0 4px; }
+#data-card .kv { margin-top: 12px; }
+#data-card, #fireos-card, #fireos-image-box { scroll-margin-top: 84px; }
 
 @media (max-width: 899px) {
   body { display: block; }
@@ -1127,7 +1148,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
 </section>
 
 <section id="view-system" hidden>
-  <div class="vh"><div><p class="eyebrow" data-i18n="nav.device">Device</p><h2>System</h2><p class="lead" data-i18n="sys.lead">The software on the Echo, its files from Fire OS, and restarting.</p></div></div>
+  <div class="vh"><div><p class="eyebrow" data-i18n="nav.device">Device</p><h2>System</h2><p class="lead" data-i18n="sys.lead">The software on the Echo and its updates, settings and data, the files from Fire OS, and restarting.</p></div></div>
   <div class="cols">
     <div class="col">
       <div class="card">
@@ -1140,6 +1161,34 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         </dl>
         <p class="note" data-i18n="com.independent">lidar is an independent project and not affiliated with the maker of the device.</p>
       </div>
+      <div class="card" id="upd-card">
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-up"/></svg><span data-i18n="upd.title">Updates</span></h3><span class="pill" id="upd-state" hidden></span></div>
+        <p class="load" id="upd-load" role="status"></p>
+        <dl class="kv">
+          <dt data-i18n="upd.running">Running</dt><dd id="upd-version">–</dd>
+          <dt data-i18n="upd.newest">Newest release</dt><dd id="upd-latest">–</dd>
+        </dl>
+        <div class="bar"><button id="upd-check" data-i18n="upd.check">Check for updates</button></div>
+        <p class="callout info" id="upd-last" hidden></p>
+        <div id="upd-offer" hidden>
+          <p class="callout" id="upd-error" role="alert" hidden></p>
+          <p class="callout" id="upd-fireos" hidden></p>
+          <ul class="rows" id="upd-todo"></ul>
+          <label class="check" id="upd-skip-row" hidden><input type="checkbox" id="upd-skip"> <span data-i18n="upd.skipImage">Continue without having saved the Fire OS image</span></label>
+          <label class="check" id="upd-nobackup-row"><input type="checkbox" id="upd-nobackup"> <span data-i18n="upd.noBackup">Continue without a backup</span></label>
+          <div class="bar"><button class="pri" id="upd-install"></button></div>
+          <p class="note" data-i18n="upd.installNote">The update goes onto the other system slot, about 256 MB over Wi-Fi; the running system and the data partition stay as they are. It takes a few minutes.</p>
+        </div>
+        <div id="upd-run" hidden>
+          <p id="upd-run-text" role="status"></p>
+          <div class="meter" id="upd-meter"><div id="upd-bar"></div></div>
+          <p class="note" data-i18n="upd.runNote">Keep the Echo powered. You can leave this page; the update carries on.</p>
+        </div>
+        <div id="upd-ready" hidden>
+          <p class="callout info"><span id="upd-ready-text"></span><button class="pri" id="upd-restart" data-i18n="com.rebootNow">Reboot now</button></p>
+          <p class="note" id="upd-ready-note"></p>
+        </div>
+      </div>
       <div class="card">
         <div class="ch flat">
           <svg class="i ico" aria-hidden="true"><use href="#i-power"/></svg><div class="stack"><h3 data-i18n="sys.restart">Restart</h3><span class="meta" data-i18n="sys.restartNote">The page reconnects by itself once the Echo is back.</span></div>
@@ -1150,9 +1199,34 @@ body.login::before, body.login::after { left: 0; height: 560px; }
     <div class="col">
       <div class="card">
         <div class="ch flat">
-          <svg class="i ico" aria-hidden="true"><use href="#i-steps"/></svg><div class="stack"><h3 data-i18n="wz.setup">Setup</h3><span class="meta" data-i18n="sys.setupNote">Login, Fire OS files and image, Wi-Fi, device name and voice assistant, step by step.</span></div>
+          <svg class="i ico" aria-hidden="true"><use href="#i-steps"/></svg><div class="stack"><h3 data-i18n="wz.setup">Setup</h3><span class="meta" data-i18n="sys.setupNote">Login, Fire OS, data partition, Wi-Fi, device name and voice assistant, step by step.</span></div>
           <a class="btn" href="#setup" data-i18n="sys.setupAgain">Run setup again</a>
         </div>
+      </div>
+      <div class="card" id="data-card">
+        <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-disk"/></svg><span data-i18n="dat.title">Data partition</span></h3><span class="pill" id="data-state">–</span></div>
+        <p class="load" id="data-load" role="status"></p>
+        <div id="data-ready" hidden>
+          <p class="muted" data-i18n="dat.readyText">Settings and data live here, apart from the system: updates leave them alone.</p>
+          <dl class="kv"><dt data-i18n="dat.size">Size</dt><dd id="data-size">–</dd><dt data-i18n="dat.free">Free</dt><dd id="data-free">–</dd></dl>
+        </div>
+        <div id="data-unused" hidden>
+          <p class="muted" data-i18n="dat.text">Your settings, Bluetooth pairings, the copy of the Fire OS files and the speech models are on the system slot now and are lost when it is replaced. The data partition (userdata, 4.7 GB) keeps them across updates, which need it.</p>
+          <p class="callout" data-i18n="dat.erase">Setting it up erases what Fire OS stored on userdata: its own settings and account data. Fire OS itself (on system_a) stays as it is.</p>
+          <div class="bar"><button id="data-init" data-i18n="dat.init">Set up…</button></div>
+        </div>
+        <p class="callout info" id="data-pending" hidden><span data-i18n="dat.pending">Set up. Restart to move the settings and data there.</span><button class="pri" id="data-restart" data-i18n="com.rebootNow">Reboot now</button></p>
+        <p class="muted" id="data-none" hidden data-i18n="dat.none">This Echo has no userdata partition: settings and data stay on the system slot.</p>
+        <div class="ch sub"><h4 data-i18n="bk.title">Backup</h4></div>
+        <p class="muted" data-i18n="bk.text">Settings, pairings, the copy of the Fire OS files and the other data in one tar file. The speech models are left out; they download again.</p>
+        <p class="callout" data-i18n="bk.private">It holds the Wi-Fi passphrase, the API key, the login and the Bluetooth pairing keys: keep it private.</p>
+        <div class="bar">
+          <button id="data-export"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span data-i18n="bk.download">Download settings backup</span></button>
+          <button id="data-pick" data-i18n="bk.restore" disabled>Restore settings backup…</button>
+          <input type="file" id="data-import" accept=".tar,application/x-tar" hidden>
+        </div>
+        <p class="note" id="data-restore-need" data-i18n="bk.needData">Restoring needs the data partition.</p>
+        <p class="callout info" id="data-restore" hidden><span data-i18n="bk.waits">The restored backup replaces the settings and data at the next restart.</span><button class="pri" id="data-restore-restart" data-i18n="com.rebootNow">Reboot now</button></p>
       </div>
       <div class="card" data-optional>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-window"/></svg><span data-i18n="feature.webui">Web interface</span></h3>
@@ -1163,19 +1237,20 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <ul class="rows"></ul>
       </div>
     </div>
-    <div class="card wide">
+    <div class="card wide" id="fireos-card">
       <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="fo.files">Fire OS files</span></h3><span class="pill" id="fireos-state">–</span></div>
       <p class="muted"><span data-i18n="fo.note">Wi-Fi firmware and the speaker tuning, kept on lidar's slot so a wiped Fire OS does not matter. Keep a backup: an Echo without Fire OS and without this copy needs one.</span> <span id="fireos-src"></span></p>
       <ul class="rows" id="fireos-files"></ul>
       <div class="bar">
-        <button id="fireos-export" data-i18n="fo.export">Download backup</button>
-        <button id="fireos-pick" data-i18n="fo.restore">Restore backup…</button>
+        <button id="fireos-export" data-i18n="fo.exportFiles">Download Fire OS files backup</button>
+        <button id="fireos-pick" data-i18n="fo.restoreFiles">Restore Fire OS files backup…</button>
         <input type="file" id="fireos-import" accept=".tar,application/x-tar" hidden>
       </div>
       <div id="fireos-image-box" hidden>
         <div class="ch sub"><h4 data-i18n="fo.image">Fire OS image</h4><span class="muted" id="fireos-image-size"></span></div>
         <p class="muted" data-i18n="fo.imageNote">A complete copy of the original system (partition system_a), compressed. It takes several minutes; the partition is only read. The image is private: never share or publish it.</p>
         <div class="bar"><a class="btn" href="cgi-bin/api?fireos_image" download="fireos-system_a.img.gz"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span data-i18n="fo.imageGet">Download image</span></a></div>
+        <label class="check"><input type="checkbox" id="fireos-image-saved"> <span data-i18n="wz.imageSaved">I saved the file fireos-system_a.img.gz and will keep it private</span></label>
       </div>
     </div>
   </div>
@@ -1242,6 +1317,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <li data-i18n="wz.stepAuth"><b>Login</b>: a PIN or password for this web interface</li>
         <li data-i18n="wz.stepFireos"><b>Fire OS files</b>: the Wi-Fi firmware and the speaker tuning lidar needs from your own Fire OS</li>
         <li data-i18n="wz.stepImage"><b>Fire OS image</b>: a full copy of the original system, for you to keep</li>
+        <li data-i18n="wz.stepData"><b>Data partition</b>: keeps settings and data across updates</li>
         <li data-i18n="wz.stepWifi"><b>Wi-Fi</b>: the network the Echo joins</li>
         <li data-i18n="wz.stepName"><b>Device name</b>: what phones see</li>
         <li data-i18n="wz.stepVoice"><b>Voice assistant</b>: wake word, language, API key and the place for the weather</li>
@@ -1282,6 +1358,17 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <label class="check"><input type="checkbox" id="wz-image-saved"> <span data-i18n="wz.imageSaved">I saved the file fireos-system_a.img.gz and will keep it private</span></label>
         <p class="note" data-i18n="wz.imageNote">The partition is only read, nothing on the Echo changes. The download is compressed, takes several minutes and shows no total size; wait until the browser reports it complete. "gzip -t" on the PC checks the file.</p>
       </div>
+    </div>
+
+    <div class="wz-step" data-step="data" hidden>
+      <div class="ch flat"><h3 data-i18n="dat.title">Data partition</h3><span class="pill" id="wz-data-state" hidden></span></div>
+      <div id="wz-data-have" class="wz-step" hidden>
+        <p data-i18n="dat.text">Your settings, Bluetooth pairings, the copy of the Fire OS files and the speech models are on the system slot now and are lost when it is replaced. The data partition (userdata, 4.7 GB) keeps them across updates, which need it.</p>
+        <p class="callout" data-i18n="dat.erase">Setting it up erases what Fire OS stored on userdata: its own settings and account data. Fire OS itself (on system_a) stays as it is.</p>
+        <label class="check"><input type="checkbox" id="wz-data-init"> <span data-i18n="wz.dataInit">Set up the data partition and erase what Fire OS stored on userdata</span></label>
+        <p class="note" data-i18n="wz.dataNote">Next then asks once more before it formats the partition. Your settings and data move there with the restart at the end of the setup.</p>
+      </div>
+      <p id="wz-data-msg" hidden></p>
     </div>
 
     <div class="wz-step" data-step="wifi" hidden>
@@ -1341,7 +1428,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
     <div class="wz-step" data-step="done" hidden>
       <h3 data-i18n="wz.allSet">All set</h3>
       <ul class="rows" id="wz-summary"></ul>
-      <p class="callout" id="wz-reboot" hidden data-i18n="wz.reboot">Some changes take effect after a reboot (System, Restart).</p>
+      <p class="callout" id="wz-reboot" hidden><span data-i18n="com.pending">Some changes take effect after a reboot.</span><button id="wz-reboot-now" data-i18n="com.rebootNow">Reboot now</button></p>
       <p class="note" data-i18n="wz.later2">Everything here can be changed later in its category of the menu.</p>
     </div>
 
@@ -1508,6 +1595,40 @@ const STRINGS = {
     'fo.srcNo': 'No Fire OS on system_a: the Echo runs from this copy.', 'fo.wifi': 'Wi-Fi firmware',
     'fo.fileMissing': 'missing', 'fo.optional': 'not present (optional)', 'fo.raw': '{0} before compression',
     'fo.imported': 'Imported', 'fo.exportFailed': 'export failed',
+    'upd.on': '{0} on system_{1}', 'upd.notChecked': 'not checked yet', 'upd.checking': 'Checking…',
+    'upd.upToDate': 'Up to date', 'upd.available': 'Update available', 'upd.installing': 'Installing',
+    'upd.restartPill': 'Restart needed', 'upd.failed': 'Failed',
+    'upd.lastOk': 'Updated to {0}', 'upd.lastBack': 'The update to {0} did not start: the Echo is back on {1}',
+    'upd.lastBackNone': 'The update to {0} did not start: the Echo is back on the version before',
+    'upd.error': 'Not installed: {0}',
+    'upd.fireosWarn': '{0} still holds Fire OS. Installing erases it there for good; after that only the image you saved brings it back.',
+    'upd.before': 'Before installing',
+    'upd.blkData': 'No data partition', 'upd.blkDataGo': 'Set up',
+    'upd.blkDataText': 'The settings and data would stay behind on the old slot. Set up the data partition and restart first.',
+    'upd.blkCopy': 'Fire OS files incomplete', 'upd.blkCopyGo': 'Restore',
+    'upd.blkCopyText': 'The update replaces Fire OS, where the Wi-Fi firmware and the speaker tuning come from, and the copy of them is not complete. Restore a backup of the files.',
+    'upd.blkImage': 'Fire OS image not saved', 'upd.blkImageGo': 'Download',
+    'upd.blkImageText': 'Download the image of {0} and confirm that you saved it: it is the only way back to Fire OS.',
+    'upd.backup': 'Backup of settings and data', 'upd.backupText': 'In case you need your settings back.',
+    'upd.backupDone': 'Downloaded', 'upd.install': 'Install {0}', 'upd.retry': 'Try again',
+    'upd.askFireos': 'Erase Fire OS?', 'upd.askFireosYes': 'Erase and install',
+    'upd.askFireosText': 'Installing writes lidar {0} over Fire OS on {1}. Fire OS is then gone from this Echo for good.',
+    'upd.downloadStart': 'Starting the download…', 'upd.downloading': 'Downloading: {0} of {1}',
+    'upd.downloadingNone': 'Downloading: {0}', 'upd.verifying': 'Checking the written image…',
+    'upd.downloadStartV': 'Starting the download of {0}…', 'upd.downloadingV': 'Downloading {0}: {1} of {2}',
+    'upd.downloadingNoneV': 'Downloading {0}: {1}', 'upd.verifyingV': 'Checking the written image of {0}…',
+    'upd.writingOwn': 'Writing your own image…', 'upd.verifyingOwn': 'Checking your own image…',
+    'upd.readyOwn': 'Your own image is on the other slot. Restart the Echo to run it.',
+    'upd.loading': 'Reading the update status…', 'upd.loadFailed': 'Could not read the update status',
+    'upd.ready': '{0} is on the other slot. Restart the Echo to run it.',
+    'upd.readyNote': 'If the new version does not start three times in a row, the Echo goes back to {0} by itself.',
+    'dat.ready': 'In use', 'dat.pendingPill': 'After restart', 'dat.unused': 'Not set up', 'dat.nonePill': 'Not present',
+    'dat.ask': 'Erase userdata?', 'dat.askYes': 'Erase and set up',
+    'dat.askText': 'The partition is formatted for lidar. What Fire OS stored there, its settings and account data, is gone for good. After a restart your settings and data move there.',
+    'dat.created': 'Data partition set up: restart to move the data',
+    'bk.ask': 'Restore this backup?', 'bk.askYes': 'Restore',
+    'bk.askText': '{0} replaces the settings (Wi-Fi, login, API key) and the data it holds at the next restart.',
+    'bk.staged': 'Backup checked: it applies at the next restart', 'bk.tooLarge': 'Larger than a backup can be (64 MB)',
     'vc.usbOnly': 'USB only', 'vc.keySaved': 'Key saved', 'vc.removeAsk': 'Really remove?',
     'vc.keyPlaceholder': 'set, ends in {0} (type to replace)', 'vc.keySet': 'Set, ends in {0}', 'vc.keyNotSet': 'Not set',
     'vc.keyOk': 'Key works', 'vc.keyInvalid': 'Key rejected by the API',
@@ -1551,6 +1672,10 @@ const STRINGS = {
     'wz.wifiNow': 'Connected to {0}.', 'wz.wifiSaved': 'Saved network: {0}. Not connected (yet).',
     'wz.wifiNone': 'No network set up yet. Scan and pick yours.',
     'wz.sumFiles': 'Wi-Fi firmware and speaker tuning kept', 'wz.sumFilesNo': 'incomplete: restore a backup under System',
+    'wz.dataReady': 'The data partition is in use.',
+    'wz.dataPending': 'The data partition is set up: your settings and data move there at the next restart.',
+    'wz.sumDataReady': 'settings and data kept apart from the system', 'wz.sumDataPending': 'set up: the data moves at the restart',
+    'wz.sumDataUnused': 'not set up: updates need it', 'wz.sumDataNone': 'no userdata partition',
     'wz.sumImage': 'you confirmed the download', 'wz.sumImageNot': 'not downloaded yet',
     'wz.sumImageNone': 'no Fire OS on system_a', 'wz.sumLogin': '{0}, with a {1}',
     'wz.sumLoginNone': 'none: the web interface is open', 'wz.protected': 'Protected', 'wz.open': 'Open',
@@ -1807,20 +1932,72 @@ const STRINGS = {
     'sec.webuiNote': 'Die Verbindung ist nicht verschlüsselt (kein HTTPS). Ändern lässt sich der Echo nur über USB, egal was hier eingestellt ist: Über WLAN gibt es Übersicht, Lautstärke und Musik.',
     'sec.telnetNote': 'Eine Root-Shell auf Port 23 ganz ohne Passwort, für die Entwicklung.',
 
-    'sys.lead': 'Die Software auf dem Echo, seine Dateien aus Fire OS und der Neustart.', 'sys.about': 'Info',
+    'sys.lead': 'Die Software auf dem Echo und ihre Updates, Einstellungen und Daten, die Dateien aus Fire OS und der Neustart.', 'sys.about': 'Info',
     'sys.release': 'Version', 'sys.running': 'Laufzeit', 'sys.restart': 'Neustart',
     'sys.restartNote': 'Die Seite verbindet sich von selbst wieder, sobald der Echo zurück ist.', 'sys.reboot': 'Neu starten',
-    'sys.setupNote': 'Anmeldung, Fire-OS-Dateien und -Image, WLAN, Gerätename und Sprachassistent – Schritt für Schritt.',
+    'sys.setupNote': 'Anmeldung, Fire OS, Datenpartition, WLAN, Gerätename und Sprachassistent – Schritt für Schritt.',
     'sys.setupAgain': 'Erneut einrichten', 'sys.other': 'Weitere Dienste und Einstellungen',
     'fo.files': 'Fire-OS-Dateien',
     'fo.note': 'WLAN-Firmware und Klangabstimmung, als Kopie auf dem Slot von lidar – so schadet es nicht, wenn Fire OS gelöscht wird. Bewahre eine Sicherung auf: Ein Echo ohne Fire OS und ohne diese Kopie ist darauf angewiesen.',
     'fo.export': 'Sicherung herunterladen', 'fo.restore': 'Sicherung wiederherstellen…', 'fo.image': 'Fire-OS-Image',
+    'fo.exportFiles': 'Sicherung der Fire-OS-Dateien herunterladen', 'fo.restoreFiles': 'Sicherung der Fire-OS-Dateien wiederherstellen…',
     'fo.imageNote': 'Eine vollständige, komprimierte Kopie des Originalsystems (Partition system_a). Das dauert einige Minuten; die Partition wird nur gelesen. Das Image ist privat: Gib es nie weiter und veröffentliche es nicht.',
     'fo.imageGet': 'Image herunterladen',
     'fo.kept': 'Vorhanden', 'fo.incomplete': 'Unvollständig', 'fo.missing': 'Fehlt', 'fo.srcYes': 'Fire OS liegt auf system_a.',
     'fo.srcNo': 'Kein Fire OS auf system_a: Der Echo nutzt diese Kopie.', 'fo.wifi': 'WLAN-Firmware',
     'fo.fileMissing': 'fehlt', 'fo.optional': 'nicht vorhanden (optional)', 'fo.raw': '{0} unkomprimiert',
     'fo.imported': 'Importiert', 'fo.exportFailed': 'Export fehlgeschlagen',
+    'upd.title': 'Updates', 'upd.running': 'Läuft', 'upd.newest': 'Neueste Version', 'upd.check': 'Nach Updates suchen',
+    'upd.on': '{0} auf system_{1}', 'upd.notChecked': 'noch nicht geprüft', 'upd.checking': 'Suche läuft…',
+    'upd.upToDate': 'Aktuell', 'upd.available': 'Update verfügbar', 'upd.installing': 'Wird installiert',
+    'upd.restartPill': 'Neustart nötig', 'upd.failed': 'Fehlgeschlagen',
+    'upd.lastOk': 'Auf {0} aktualisiert', 'upd.lastBack': 'Das Update auf {0} ist nicht gestartet: Der Echo läuft wieder mit {1}',
+    'upd.lastBackNone': 'Das Update auf {0} ist nicht gestartet: Der Echo läuft wieder mit der vorherigen Version',
+    'upd.error': 'Nicht installiert: {0}',
+    'upd.fireosWarn': 'Auf {0} liegt noch Fire OS. Die Installation löscht es dort endgültig; danach bringt es nur das Image zurück, das du gespeichert hast.',
+    'upd.before': 'Vor der Installation',
+    'upd.blkData': 'Keine Datenpartition', 'upd.blkDataGo': 'Einrichten',
+    'upd.blkDataText': 'Einstellungen und Daten blieben auf dem alten Slot zurück. Richte zuerst die Datenpartition ein und starte neu.',
+    'upd.blkCopy': 'Fire-OS-Dateien unvollständig', 'upd.blkCopyGo': 'Wiederherstellen',
+    'upd.blkCopyText': 'Das Update ersetzt Fire OS, aus dem WLAN-Firmware und Klangabstimmung stammen, und die Kopie davon ist nicht vollständig. Stell eine Sicherung der Dateien wieder her.',
+    'upd.blkImage': 'Fire-OS-Image nicht gesichert', 'upd.blkImageGo': 'Herunterladen',
+    'upd.blkImageText': 'Lade das Image von {0} herunter und bestätige, dass du es gespeichert hast: Es ist der einzige Weg zurück zu Fire OS.',
+    'upd.skipImage': 'Ohne gespeichertes Fire-OS-Image fortfahren',
+    'upd.backup': 'Sicherung von Einstellungen und Daten', 'upd.backupText': 'Falls du deine Einstellungen zurückbrauchst.',
+    'upd.backupDone': 'Heruntergeladen', 'upd.noBackup': 'Ohne Sicherung fortfahren',
+    'upd.install': '{0} installieren', 'upd.retry': 'Erneut versuchen',
+    'upd.installNote': 'Das Update kommt auf den anderen Systemslot, etwa 256 MB über WLAN; das laufende System und die Datenpartition bleiben, wie sie sind. Das dauert einige Minuten.',
+    'upd.askFireos': 'Fire OS löschen?', 'upd.askFireosYes': 'Löschen und installieren',
+    'upd.askFireosText': 'Die Installation schreibt lidar {0} über Fire OS auf {1}. Fire OS ist danach endgültig von diesem Echo verschwunden.',
+    'upd.downloadStart': 'Download startet…', 'upd.downloading': 'Download: {0} von {1}', 'upd.downloadingNone': 'Download: {0}',
+    'upd.verifying': 'Das geschriebene Image wird geprüft…',
+    'upd.downloadStartV': 'Download von {0} startet…', 'upd.downloadingV': 'Download von {0}: {1} von {2}',
+    'upd.downloadingNoneV': 'Download von {0}: {1}', 'upd.verifyingV': 'Das geschriebene Image von {0} wird geprüft…',
+    'upd.writingOwn': 'Dein eigenes Image wird geschrieben…', 'upd.verifyingOwn': 'Dein eigenes Image wird geprüft…',
+    'upd.readyOwn': 'Dein eigenes Image liegt auf dem anderen Slot. Starte den Echo neu, um es zu nutzen.',
+    'upd.loading': 'Update-Status wird gelesen…', 'upd.loadFailed': 'Der Update-Status ließ sich nicht lesen',
+    'bk.download': 'Einstellungssicherung herunterladen', 'bk.restore': 'Einstellungssicherung wiederherstellen…',
+    'upd.runNote': 'Lass den Echo eingeschaltet. Du kannst die Seite verlassen; das Update läuft weiter.',
+    'upd.ready': '{0} liegt auf dem anderen Slot. Starte den Echo neu, um es zu nutzen.',
+    'upd.readyNote': 'Startet die neue Version dreimal hintereinander nicht, kehrt der Echo von selbst zu {0} zurück.',
+    'dat.title': 'Datenpartition', 'dat.ready': 'In Gebrauch', 'dat.pendingPill': 'Nach Neustart', 'dat.unused': 'Nicht eingerichtet',
+    'dat.nonePill': 'Nicht vorhanden', 'dat.size': 'Größe', 'dat.free': 'Frei',
+    'dat.readyText': 'Einstellungen und Daten liegen hier, getrennt vom System: Updates lassen sie unangetastet.',
+    'dat.text': 'Deine Einstellungen, Bluetooth-Kopplungen, die Kopie der Fire-OS-Dateien und die Sprachmodelle liegen jetzt auf dem Systemslot und gehen verloren, wenn er ersetzt wird. Die Datenpartition (userdata, 4,7 GB) bewahrt sie über Updates hinweg; Updates setzen sie voraus.',
+    'dat.erase': 'Beim Einrichten wird gelöscht, was Fire OS auf userdata gespeichert hat: seine eigenen Einstellungen und Kontodaten. Fire OS selbst (auf system_a) bleibt, wie es ist.',
+    'dat.init': 'Einrichten…', 'dat.ask': 'userdata löschen?', 'dat.askYes': 'Löschen und einrichten',
+    'dat.askText': 'Die Partition wird für lidar formatiert. Was Fire OS dort gespeichert hat, seine Einstellungen und Kontodaten, ist dann endgültig weg. Nach einem Neustart ziehen deine Einstellungen und Daten dorthin um.',
+    'dat.created': 'Datenpartition eingerichtet: Starte neu, damit die Daten umziehen',
+    'dat.pending': 'Eingerichtet. Starte neu, damit Einstellungen und Daten dorthin umziehen.',
+    'dat.none': 'Dieser Echo hat keine userdata-Partition: Einstellungen und Daten bleiben auf dem Systemslot.',
+    'bk.title': 'Sicherung',
+    'bk.text': 'Einstellungen, Kopplungen, die Kopie der Fire-OS-Dateien und die übrigen Daten in einer tar-Datei. Die Sprachmodelle sind nicht dabei; sie werden neu geladen.',
+    'bk.private': 'Sie enthält das WLAN-Passwort, den API-Schlüssel, die Anmeldung und die Bluetooth-Kopplungsschlüssel: Behalte sie für dich.',
+    'bk.needData': 'Wiederherstellen geht nur mit eingerichteter Datenpartition.',
+    'bk.waits': 'Die zurückgespielte Sicherung ersetzt Einstellungen und Daten beim nächsten Neustart.',
+    'bk.ask': 'Sicherung wiederherstellen?', 'bk.askYes': 'Wiederherstellen',
+    'bk.askText': '{0} ersetzt beim nächsten Neustart die Einstellungen (WLAN, Anmeldung, API-Schlüssel) und die enthaltenen Daten.',
+    'bk.staged': 'Sicherung geprüft: Sie gilt nach dem nächsten Neustart', 'bk.tooLarge': 'Größer, als eine Sicherung sein kann (64 MB)',
 
     'dbg.lead': 'Protokolle und laufende Prozesse.', 'dbg.log': 'Kernel-Protokoll', 'dbg.procs': 'Prozesse',
     'dbg.storage': 'Speicher', 'dbg.logAria': 'Protokoll', 'dbg.current': 'Aktueller Start',
@@ -1838,6 +2015,7 @@ const STRINGS = {
     'wz.stepAuth': '<b>Anmeldung</b>: eine PIN oder ein Passwort für diese Weboberfläche',
     'wz.stepFireos': '<b>Fire-OS-Dateien</b>: WLAN-Firmware und Klangabstimmung, die lidar aus deinem Fire OS braucht',
     'wz.stepImage': '<b>Fire-OS-Image</b>: eine vollständige Kopie des Originalsystems, zum Aufbewahren',
+    'wz.stepData': '<b>Datenpartition</b>: bewahrt Einstellungen und Daten über Updates hinweg',
     'wz.stepWifi': '<b>WLAN</b>: das Netzwerk, mit dem sich der Echo verbindet',
     'wz.stepName': '<b>Gerätename</b>: so sehen Handys den Echo',
     'wz.stepVoice': '<b>Sprachassistent</b>: Weckwort, Sprache, API-Schlüssel und Ort für das Wetter',
@@ -1852,6 +2030,10 @@ const STRINGS = {
     'wz.imagePrivate': 'Das Image ist privat: Es enthält Software, die nur für dieses eine Gerät lizenziert ist, und gerätespezifische Daten. Gib es nie weiter und veröffentliche es nicht.',
     'wz.imageSaved': 'Ich habe die Datei fireos-system_a.img.gz gespeichert und behalte sie für mich',
     'wz.imageNote': 'Die Partition wird nur gelesen, auf dem Echo ändert sich nichts. Der Download ist komprimiert, dauert einige Minuten und zeigt keine Gesamtgröße an – warte, bis der Browser ihn als abgeschlossen meldet. Mit „gzip -t“ prüfst du die Datei auf dem PC.',
+    'wz.dataInit': 'Datenpartition einrichten und löschen, was Fire OS auf userdata gespeichert hat',
+    'wz.dataNote': '„Weiter“ fragt dann noch einmal nach, bevor die Partition formatiert wird. Deine Einstellungen und Daten ziehen mit dem Neustart am Ende der Einrichtung dorthin um.',
+    'wz.dataReady': 'Die Datenpartition ist in Gebrauch.',
+    'wz.dataPending': 'Die Datenpartition ist eingerichtet: Deine Einstellungen und Daten ziehen beim nächsten Neustart dorthin um.',
     'wz.wifiWarn': 'Die WLAN-Firmware fehlt: WLAN startet erst, wenn die Fire-OS-Dateien wiederhergestellt sind und der Echo neu gestartet wurde.',
     'wz.wifiNote': 'WPA2-Personal. Der Echo speichert das Netzwerk und verbindet sich bei jedem Start damit. Ohne WLAN ist er nur über USB erreichbar, und seine Uhr wird nicht gestellt.',
     'wz.name': 'Gerätename', 'wz.nameText': 'Unter diesem Namen sehen Handys den Echo als Bluetooth-Lautsprecher.',
@@ -1862,7 +2044,6 @@ const STRINGS = {
     'wz.sensHigh': 'Hoch: reagiert schneller', 'wz.keyTest': 'Schlüssel testen',
     'wz.keyNote': 'Der Schlüssel wird auf dem Echo gespeichert, ist nur für root lesbar und wird nie wieder angezeigt – nur, ob einer gesetzt ist, und seine letzten vier Zeichen. Deine Fragen schickt der Echo an die Anthropic-API; abgerechnet wird über das Konto, zu dem der Schlüssel gehört. Für den Test braucht der Echo WLAN und die richtige Uhrzeit.',
     'wz.allSet': 'Alles eingerichtet',
-    'wz.reboot': 'Einige Änderungen werden erst nach einem Neustart wirksam (System › Neustart).',
     'wz.later2': 'Alles hier kannst du später im passenden Bereich des Menüs ändern.',
     'wz.back': 'Zurück', 'wz.skip': 'Überspringen', 'wz.next': 'Weiter', 'wz.finish': 'Abschließen', 'wz.done': 'Fertig',
     'wz.step': 'Schritt {0} von {1} · {2}',
@@ -1878,6 +2059,8 @@ const STRINGS = {
     'wz.sumFiles': 'WLAN-Firmware und Klangabstimmung vorhanden',
     'wz.sumFilesNo': 'unvollständig: Stell unter System eine Sicherung wieder her',
     'wz.sumImage': 'Download bestätigt', 'wz.sumImageNot': 'noch nicht heruntergeladen',
+    'wz.sumDataReady': 'Einstellungen und Daten getrennt vom System', 'wz.sumDataPending': 'eingerichtet: Die Daten ziehen beim Neustart um',
+    'wz.sumDataUnused': 'nicht eingerichtet: Updates brauchen sie', 'wz.sumDataNone': 'keine userdata-Partition',
     'wz.sumImageNone': 'kein Fire OS auf system_a', 'wz.sumLogin': '{0}, mit {1}',
     'wz.sumLoginNone': 'keine: Die Weboberfläche ist offen', 'wz.protected': 'Geschützt', 'wz.open': 'Offen',
     'wz.sumWifiNone': 'kein Netzwerk eingerichtet', 'wz.skipped': 'Übersprungen', 'wz.set': 'Festgelegt',
@@ -2027,6 +2210,31 @@ const STRINGS = {
     'api.unknown': 'Unbekannte Anfrage', 'api.dspLater': 'wirkt, sobald die Klangabstimmung läuft',
     'api.wifiLater': 'wirkt beim nächsten Start des WLANs',
     'api.auxLater': 'wirkt, sobald der AUX-Eingang läuft', 'api.cardRefused': 'nicht übernommen: die Soundkarte hat es abgelehnt',
+    'api.updRunning': 'Es läuft schon ein Update', 'api.updWaits': 'Ein Update wartet schon auf den Neustart',
+    'api.updSlot': 'Der laufende Slot ist unbekannt (lidar.slot fehlt in der Kernel-Befehlszeile)',
+    'api.updNoPart': 'Keine Partition {0}',
+    'api.updUnconfirmed': 'Das laufende System ist ein Update, das noch nicht bestätigt ist: Versuch es in einer Minute noch einmal',
+    'api.updStarting': 'Der Echo startet noch: Versuch es in einer Minute noch einmal',
+    'api.updNoData': 'Keine Datenpartition: Die Einstellungen blieben zurück (Datenpartition einrichten, dann neu starten)',
+    'api.updCopy': 'Auf {0} liegt Fire OS, und die Kopie seiner Dateien ist nicht vollständig (siehe Fire-OS-Dateien)',
+    'api.updImage': 'Auf {0} liegt Fire OS: Lade zuerst sein Image herunter oder fahre ohne gespeichertes Image fort',
+    'api.updAsk': 'Die neueste Version lässt sich nicht abfragen: {0}', 'api.updNoAnswer': 'Der Release-Server hat nicht geantwortet',
+    'api.updNone': 'Keine Version gefunden', 'api.updBadVersion': 'Keine gültige Version: {0}',
+    'api.updSums': 'Die Prüfsummen von {0} lassen sich nicht laden: {1}', 'api.updSumsLack': 'Die Prüfsummen von {0} nennen das Image nicht',
+    'api.updMounted': '{0} ist eingehängt', 'api.updWrite': '{0} lässt sich nicht beschreiben',
+    'api.updDownload': 'Der Download von {0} ist fehlgeschlagen: {1}',
+    'api.updChecksum': 'Das Image auf {0} passt nicht zu seiner Prüfsumme', 'api.updNoFs': 'Das Image auf {0} ist kein Dateisystem',
+    'api.updNoBoot': 'Dem Image auf {0} fehlen die Startdateien', 'api.updEnv': 'Die U-Boot-Umgebung lässt sich nicht schreiben',
+    'api.updStopped': 'Das Update wurde unerwartet abgebrochen', 'api.updNotStarted': 'Das Update ist nicht gestartet',
+    'api.dataWrite': 'Die Datenpartition lässt sich nicht beschreiben',
+    'api.dataConfirm': 'data_init löscht die userdata-Partition: Sende data_init=erase',
+    'api.dataNone': 'Keine userdata-Partition', 'api.dataReady': 'Die Datenpartition ist schon eingerichtet',
+    'api.dataRestart': 'Die Datenpartition ist schon eingerichtet: Starte neu, um sie zu nutzen',
+    'api.dataMounted': 'Die userdata-Partition ist eingehängt', 'api.dataFormat': 'Die userdata-Partition lässt sich nicht formatieren',
+    'api.dataNoFs': 'Das neue Dateisystem ist auf der userdata-Partition nicht angekommen',
+    'api.dataNeeded': 'Eine Sicherung lässt sich nur auf die Datenpartition zurückspielen (Datenpartition einrichten)',
+    'api.backupLarge': 'Das Archiv ist größer, als eine Sicherung sein kann', 'api.backupEmpty': 'Das Archiv ist leer',
+    'api.notBackup': 'Unerwarteter Inhalt: keine Sicherung von Einstellungen und Daten',
   },
 };
 let lang = document.documentElement.lang === 'de' ? 'de' : 'en';   /* chosen before the first paint */
@@ -2084,6 +2292,7 @@ const API_TEXT = [
   [/^no Fire OS on system_a$/, 'api.noFireos'],
   [/^not a tar archive$/, 'api.notTar'],
   [/^the archive holds links or special files$/, 'api.tarLinks'],
+  [/^unexpected member in the archive: not a backup made by lidar-data export$/, 'api.notBackup'],
   [/^unexpected member in the archive: (.*)$/, 'api.tarMember'],
   [/^no temporary directory$/, 'api.noTmp'],
   [/^cannot unpack /, 'api.unpack'],
@@ -2108,7 +2317,7 @@ const API_TEXT = [
   [/^bad host$/, 'api.badHost'],
   [/^login required$/, 'api.loginRequired'],
   [/^no such song$/, 'api.noSong'],
-  [/^bad (position|volume|mute|power|pairing command)$/, 'api.badValue'],
+  [/^bad (position|volume|mute|power|pairing command|version)$/, 'api.badValue'],
   [/^volume service not running$/, 'api.volumeOff'],
   [/^Bluetooth controller not available/, 'api.btController'],
   [/^Bluetooth speaker not running/, 'api.btSpeaker'],
@@ -2121,6 +2330,41 @@ const API_TEXT = [
   [/^applies when Wi-Fi next starts/, 'api.wifiLater'],
   [/^applies when the aux service runs$/, 'api.auxLater'],
   [/^not applied: the sound card did not take it$/, 'api.cardRefused'],
+  [/^an update is already running$/, 'api.updRunning'],
+  [/^an update already waits for the restart$/, 'api.updWaits'],
+  [/^the running slot is unknown/, 'api.updSlot'],
+  [/^no partition (system_[ab])$/, 'api.updNoPart'],
+  [/^the running system is an update that is not confirmed yet/, 'api.updUnconfirmed'],
+  [/^the system is still starting/, 'api.updStarting'],
+  [/^no data partition: /, 'api.updNoData'],
+  [/^(system_[ab]) holds Fire OS and lidar's copy of its files is not complete/, 'api.updCopy'],
+  [/^(system_[ab]) holds Fire OS: download its image/, 'api.updImage'],
+  [/^cannot ask for the newest release: (.*)$/, 'api.updAsk'],
+  [/^the release server did not answer$/, 'api.updNoAnswer'],
+  [/^no release found$/, 'api.updNone'],
+  [/^not a release version: (.*)$/, 'api.updBadVersion'],
+  [/^cannot fetch the checksums of (\S+): (.*)$/, 'api.updSums'],
+  [/^the checksums of (\S+) do not list /, 'api.updSumsLack'],
+  [/^(system_[ab]) is mounted$/, 'api.updMounted'],
+  [/^cannot write (system_[ab])$/, 'api.updWrite'],
+  [/^download of (\S+) failed: (.*)$/, 'api.updDownload'],
+  [/^the image on (system_[ab]) does not match its checksum$/, 'api.updChecksum'],
+  [/^the image on (system_[ab]) is not a filesystem$/, 'api.updNoFs'],
+  [/^the image on (system_[ab]) lacks its boot files$/, 'api.updNoBoot'],
+  [/^cannot write the U-Boot environment$/, 'api.updEnv'],
+  [/^the update stopped unexpectedly$/, 'api.updStopped'],
+  [/^the update did not start$/, 'api.updNotStarted'],
+  [/^cannot write the data partition$/, 'api.dataWrite'],
+  [/^data_init erases the userdata partition/, 'api.dataConfirm'],
+  [/^no userdata partition$/, 'api.dataNone'],
+  [/^the data partition is already set up: restart to use it$/, 'api.dataRestart'],
+  [/^the data partition is already set up$/, 'api.dataReady'],
+  [/^the userdata partition is mounted$/, 'api.dataMounted'],
+  [/^cannot format the userdata partition$/, 'api.dataFormat'],
+  [/^the userdata partition does not hold the new filesystem$/, 'api.dataNoFs'],
+  [/^a backup can only be restored onto the data partition/, 'api.dataNeeded'],
+  [/^the archive is larger than a backup can be$/, 'api.backupLarge'],
+  [/^the archive is empty$/, 'api.backupEmpty'],
 ];
 
 function apiText(msg) {
@@ -2311,12 +2555,14 @@ function kvRows(id, rows) {
   $(id).replaceChildren(...nodes);
 }
 
-/* A question in a dialog, for the few changes that deserve one. Resolves to true for the button `yes`. */
-function ask(title, text, yes) {
+/* A question in a dialog, for the few changes that deserve one. Resolves to true for the button `yes`, which
+   is red with `danger`: for what cannot be undone. */
+function ask(title, text, yes, danger) {
   const d = $('ask');
   setText('ask-title', title);
   setText('ask-text', text);
   setText('ask-yes', yes);
+  $('ask-yes').classList.toggle('bad', !!danger);
   return new Promise((resolve) => {
     d.returnValue = '';
     d.addEventListener('close', () => resolve(d.returnValue === 'yes'), { once: true });
@@ -2383,7 +2629,8 @@ function showView(name) {
   if (CONF_VIEWS.includes(view)) refreshConfig();
   if (view === 'voice') { refreshKey(); showVoice(); }
   if (view === 'security') refreshAuth();
-  if (view === 'system' && isAdmin()) refreshFireos();
+  for (const id of ['upd-card', 'data-card']) $(id).hidden = !isAdmin();
+  if (view === 'system' && isAdmin()) { refreshFireos(); refreshUpdate(true); }
   if (view === 'setup') openSetup();
   if (view === 'debug') {
     $('log').dataset.shown = '';              /* a hidden pane loses its scroll position */
@@ -2417,7 +2664,69 @@ function initViews() {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
   for (const a of document.querySelectorAll('#nav a')) a.addEventListener('click', closeMenu);   /* also the current one */
   addEventListener('hashchange', () => showView(location.hash.slice(1)));
+  initBalance();
   showView(location.hash.slice(1));
+}
+
+/* Two columns of cards with a full-width card under them (.cols holding a .wide card) end level, so no hole
+   opens above it: the cards are shared between the columns so that their heights differ least, for what
+   the cards hold at the moment (Updates and Data partition grow and shrink a lot). A card never splits, and
+   none moves while the columns are within BALANCE_SLACK of level; each column keeps the reading order of
+   the markup (row by row, left before right), and the first card stays at the top left. Where the columns
+   are one (narrower than the media query of .cols), the markup's order stands. */
+const BALANCE_SLACK = 40;
+const MOVE_COST = 10;           /* px of difference a card in its own column is worth: ties stay put */
+const twoCols = matchMedia('(min-width: 1160px)');
+
+function initBalance() {
+  for (const cols of document.querySelectorAll('.cols')) {
+    if (!cols.querySelector(':scope > .card.wide')) continue;
+    const columns = [...cols.querySelectorAll(':scope > .col')];
+    const cards = [];
+    columns.forEach((col, c) => [...col.children].forEach((card, i) => cards.push({ card, home: c, side: c, rank: i * 2 + c })));
+    const set = { columns, cards };
+    let queued = false;
+    const later = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; balance(set); });
+    };
+    const watch = new ResizeObserver(later);
+    for (const x of cards) watch.observe(x.card);
+    twoCols.addEventListener('change', later);
+  }
+}
+
+function balance({ columns, cards }) {
+  let sides = cards.map((x) => x.home);
+  if (twoCols.matches) {
+    const gap = parseFloat(getComputedStyle(columns[0]).rowGap) || 0;
+    const h = cards.map((x) => x.card.offsetHeight);        /* 0: hidden, takes no room */
+    const diff = (s) => {
+      const sum = [0, 0];
+      h.forEach((v, i) => { if (v) sum[s[i]] += v + gap; });
+      return Math.abs(sum[0] - sum[1]);
+    };
+    sides = cards.map((x) => x.side);
+    if (diff(sides) > BALANCE_SLACK) {
+      let best = Infinity;
+      for (let m = 0; m < 1 << cards.length; m += 2) {      /* even: the first card stays left */
+        const s = cards.map((x, i) => m >> i & 1);
+        const cost = diff(s) + MOVE_COST * s.filter((v, i) => h[i] && v !== cards[i].home).length;
+        if (cost < best) { best = cost; sides = s; }
+      }
+    }
+  }
+  if (sides.every((v, i) => v === cards[i].side)) return;
+  /* only the cards out of place move: one that keeps its place keeps its focus */
+  columns.forEach((col, c) => {
+    let at = col.firstElementChild;
+    for (const x of cards.filter((y, i) => sides[i] === c).sort((p, q) => p.rank - q.rank)) {
+      if (x.card === at) at = at.nextElementSibling;
+      else col.insertBefore(x.card, at);
+    }
+  });
+  cards.forEach((x, i) => { x.side = sides[i]; });
 }
 
 /* ---------- overview ---------- */
@@ -3241,13 +3550,15 @@ const rows = new Map();         /* "<feature>.<key>" -> the setting's row: { s, 
 /* What waits for a reboot is the device's to say (lidar-feature pending: "feature.<service>" and
    "<feature>.<key>", gone again when a change is taken back): the bar at the top shows while that list
    holds anything, and the rows in it say so. Asked when a view opens, after every change and after a
-   reboot. Restored Fire OS files wait too, and only the page knows. */
+   reboot. Restored Fire OS files wait too, and only the page knows; so do a new data partition and a
+   restored backup of settings and data, which ?update reports. */
 let pending = new Set();
 let fireosWaits = false;
+let dataWaits = false;
 const waits = new Map();        /* name as in the pending list -> its row's mark(waits) */
 
 function renderPending() {
-  $('pending').hidden = $('wz-reboot').hidden = !pending.size && !fireosWaits;
+  $('pending').hidden = $('wz-reboot').hidden = !pending.size && !fireosWaits && !dataWaits;
   for (const [name, mark] of waits) mark(pending.has(name));
 }
 
@@ -3263,12 +3574,13 @@ async function refreshPending() {
 
 /* The device is back from a reboot: nothing waits any more, and services may have changed. */
 function rebooted() {
-  fireosWaits = false;
+  fireosWaits = dataWaits = false;
   spoken = 0;                   /* the assistant's seq starts again */
   pending = new Set();
   renderPending();
   refreshPending();
   if (CONF_VIEWS.includes(view)) refreshConfig();
+  if (view === 'system' || view === 'setup') refreshUpdate();   /* how the update went, if one waited */
 }
 
 async function reboot() {
@@ -3599,6 +3911,7 @@ function renderConfig(services, settings) {
     card.hidden = !list.length;
   }
   for (const card of document.querySelectorAll('[data-optional]')) card.hidden = !card.querySelector('[data-rows] > li');
+  $('fireos-image-saved').checked = setting.has('webui.fireos_image_saved') && setting.get('webui.fireos_image_saved').value === 'yes';
   $('eq-flat').hidden = !rows.has('dsp.bass');
   loadPlace((n) => setting.has(n) ? setting.get(n).value : '');
   applyWhen();
@@ -3630,6 +3943,19 @@ function initServices() {
     const file = e.target.files[0];
     e.target.value = '';
     if (file) importFireos(file);
+  });
+  $('fireos-image-saved').addEventListener('change', saveImageSaved);
+  $('upd-check').addEventListener('click', checkUpdate);
+  $('upd-install').addEventListener('click', installUpdate);
+  for (const id of ['upd-skip', 'upd-nobackup']) $(id).addEventListener('change', renderInstall);
+  for (const id of ['upd-restart', 'data-restart', 'data-restore-restart']) confirmClick($(id), 'com.rebootAsk', reboot);
+  $('data-init').addEventListener('click', initData);
+  $('data-export').addEventListener('click', exportData);
+  $('data-pick').addEventListener('click', () => $('data-import').click());
+  $('data-import').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) importData(file);
   });
   for (const p of ['wz', 'vc']) {
     $(p + '-key').addEventListener('input', renderKey);
@@ -3696,23 +4022,28 @@ async function refreshKey() {
   renderKey();
 }
 
-/* Download through fetch: an error comes back as JSON and shows as a toast, not as a page. */
-async function exportFireos() {
+/* Download through fetch: an error comes back as JSON and shows as a toast, not as a page. Resolves to true
+   once the browser has the file. */
+async function download(query, name) {
   try {
-    const res = await fetch(API + '?fireos_export', { cache: 'no-store' });
+    const res = await fetch(API + '?' + query, { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     if ((res.headers.get('Content-Type') || '').includes('json')) throw new ApiError((await res.json()).error || t('fo.exportFailed'));
     const a = el('a');
     a.href = URL.createObjectURL(await res.blob());
-    a.download = 'lidar-fireos-backup.tar';
+    a.download = name;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return true;
   } catch (err) {
     toast(describe(err));
+    return false;
   }
 }
+
+function exportFireos() { return download('fireos_export', 'lidar-fireos-backup.tar'); }
 
 async function importFireos(file) {
   try {
@@ -3726,6 +4057,274 @@ async function importFireos(file) {
   } catch (err) {
     toast(describe(err));
   }
+}
+
+/* The owner's word that the Fire OS image was downloaded: one of the things an update over Fire OS waits for */
+async function saveImageSaved(e) {
+  const on = e.target.checked;
+  if (!await command('set=webui.fireos_image_saved', OCTET(on ? 'yes' : 'no'))) e.target.checked = !on;
+  else conf['webui.fireos_image_saved'] = on ? 'yes' : 'no';
+  refreshUpdate();
+}
+
+/* ---------- updates and the data partition ---------- */
+
+/* lidar-update writes a release onto the slot that does not run and has U-Boot try it at the next start;
+   lidar-data keeps settings and data on the data partition, which an update leaves alone. ?update reports
+   both; while an update downloads and checks its image, it is asked every UPDATE_MS. */
+const UPDATE_MS = 2000;
+const BACKUP_MAX = 64 * 1024 * 1024;   /* what lidar-data import takes */
+let upd = null;                 /* the last ?update answer */
+let backupSaved = false;        /* a backup of settings and data was downloaded since this page loaded */
+
+/* What keeps an update from starting: its name, what to do, the button and the card that does it. */
+const BLOCKERS = {
+  data: ['upd.blkData', 'upd.blkDataText', 'upd.blkDataGo', 'data-card'],
+  fireos_copy: ['upd.blkCopy', 'upd.blkCopyText', 'upd.blkCopyGo', 'fireos-card'],
+  fireos_image: ['upd.blkImage', 'upd.blkImageText', 'upd.blkImageGo', 'fireos-image-box'],
+};
+
+/* The data partition's state: its pill and colour, and its line in the setup's summary */
+const DATA_STATES = {
+  ready: ['dat.ready', 'on', 'wz.sumDataReady'],
+  pending: ['dat.pendingPill', '', 'wz.sumDataPending'],
+  unused: ['dat.unused', '', 'wz.sumDataUnused'],
+  none: ['dat.nonePill', '', 'wz.sumDataNone'],
+};
+
+/* fresh: the cards are only as good as this answer (System or the setup opened, "Try again"); otherwise
+   (following an update) a failed poll leaves them as they were, and the banner says why. Until the first
+   answer and after a failed fresh one, a line takes the place of their values. */
+async function refreshUpdate(fresh) {
+  if (!isAdmin()) return;
+  if (!upd) updateStatus('loading');
+  let answered = false;
+  await poll('update', (d) => {
+    answered = true;
+    updateStatus('');
+    renderUpdate(d);
+  });
+  if (!answered && (fresh || !upd)) {
+    upd = null;
+    updateStatus('failed');
+  }
+}
+
+/* state: 'loading', 'failed', or '' once an answer shows */
+function updateStatus(state) {
+  for (const id of ['upd-card', 'data-card']) {
+    if (state) $(id).dataset.status = state;
+    else delete $(id).dataset.status;
+  }
+  if (!state) return;
+  const text = t(state === 'failed' ? 'upd.loadFailed' : 'upd.loading');
+  for (const id of ['upd-load', 'data-load']) {
+    const line = [el('span', state === 'failed' ? 'st err' : 'st', text)];
+    if (state === 'failed') {
+      const retry = el('button', 'link', t('upd.retry'));
+      retry.addEventListener('click', () => refreshUpdate(true));
+      line.push(retry);
+    }
+    $(id).replaceChildren(...line);
+  }
+  $('data-pick').disabled = true;
+  $('wz-data-state').hidden = $('wz-data-have').hidden = true;
+  $('wz-data-msg').hidden = false;
+  setText('wz-data-msg', text);
+  renderSetupNav();
+}
+
+function updateRunning() { return !!upd && (upd.phase === 'download' || upd.phase === 'verify'); }
+
+/* "vX.Y.Z..." -> [X, Y, Z]; null for anything else, such as a build of one's own */
+function releaseOf(v) {
+  const m = /^v(\d+)\.(\d+)\.(\d+)/.exec(v || '');
+  return m ? m.slice(1).map(Number) : null;
+}
+
+/* Release a is newer than what runs, b; any release is newer than a build that is none. */
+function newer(a, b) {
+  const x = releaseOf(a), y = releaseOf(b);
+  if (!x) return false;
+  if (!y) return true;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+
+function otherSlot(d) { return d.slot === 'a' ? 'system_b' : d.slot === 'b' ? 'system_a' : DASH; }
+
+/* Seconds since 1970 as a date and time (UTC); none before 2020: the Echo has no clock that runs while it is
+   off, and the network sets it a while after the start */
+function fmtWhen(s) {
+  return s > 1577836800 ? fmtStamp(new Date(s * 1000).toISOString().slice(0, 16).replace('T', ' ')) + ' UTC' : '';
+}
+
+function goTo(id) { $(id).scrollIntoView({ behavior: REDUCED.matches ? 'auto' : 'smooth', block: 'start' }); }
+
+function renderUpdate(d) {
+  upd = d;
+  const running = updateRunning();
+  const waits = d.phase === 'ready' || (!!d.pending && !running);   /* written, not yet started: pending is only reported for an install since this boot */
+  const failed = d.phase === 'failed';
+  const avail = !!d.latest && newer(d.latest, d.version);
+  setText('upd-version', !d.version ? DASH : d.slot ? t('upd.on', [d.version, d.slot]) : d.version);
+  setText('upd-latest', d.latest || t('upd.notChecked'));
+  const [pill, cls] = running ? ['upd.installing', 'live'] : waits ? ['upd.restartPill', 'on'] : failed ? ['upd.failed', 'warn']
+    : avail ? ['upd.available', ''] : d.latest ? ['upd.upToDate', 'on'] : [null, ''];
+  $('upd-state').hidden = !pill;
+  if (pill) setPill('upd-state', t(pill), cls);
+  /* how the last update went: it started, or U-Boot went back to the slot that ran before */
+  const last = !running && !waits ? d.last : null;
+  $('upd-last').hidden = !last;
+  if (last) {
+    const ok = last.result === 'ok';
+    $('upd-last').className = ok ? 'callout info' : 'callout';
+    $('upd-last').replaceChildren(el('span', '', ok ? t('upd.lastOk', [last.version])
+      : last.from ? t('upd.lastBack', [last.version, last.from]) : t('upd.lastBackNone', [last.version])),
+    el('span', 'num', fmtWhen(last.time)));
+  }
+  const offer = !running && !waits && (avail || failed);
+  $('upd-offer').hidden = !offer;
+  if (offer) renderOffer(d, failed);
+  $('upd-run').hidden = !running;
+  if (running) {
+    const p = d.phase === 'download' ? d.progress : null;
+    const known = !!p && p.total > 0;
+    /* the release it installs, or an image of one's own ("local"), which is written rather than downloaded */
+    const tg = d.target, own = tg === 'local';
+    const b = p && fmtBytes(p.bytes), total = known && fmtBytes(p.total);
+    setText('upd-run-text', d.phase === 'verify' ? (own ? t('upd.verifyingOwn') : tg ? t('upd.verifyingV', [tg]) : t('upd.verifying'))
+      : own ? t('upd.writingOwn')
+      : !p ? (tg ? t('upd.downloadStartV', [tg]) : t('upd.downloadStart'))
+      : known ? (tg ? t('upd.downloadingV', [tg, b, total]) : t('upd.downloading', [b, total]))
+      : tg ? t('upd.downloadingNoneV', [tg, b]) : t('upd.downloadingNone', [b]));
+    $('upd-meter').classList.toggle('ind', !known);
+    if (known) setBar('upd-bar', p.bytes / p.total);
+    else $('upd-bar').style.width = '';
+  }
+  $('upd-ready').hidden = !waits;
+  if (waits) {
+    setText('upd-ready-text', d.pending === 'local' ? t('upd.readyOwn') : t('upd.ready', [d.pending || d.latest || '']));
+    setText('upd-ready-note', t('upd.readyNote', [d.version || DASH]));
+  }
+  renderData(d.data);
+}
+
+/* An update to install, or to try again: what keeps it from starting, each with the way to where that is
+   done, and a backup first or the owner's word that none is needed. */
+function renderOffer(d, failed) {
+  $('upd-error').hidden = !failed;
+  if (failed) setText('upd-error', t('upd.error', [apiText(d.failure || '')]));
+  $('upd-fireos').hidden = d.other_holds !== 'fireos';
+  setText('upd-fireos', t('upd.fireosWarn', [otherSlot(d)]));
+  const row = (name, text, action) => {
+    const li = el('li', 'set'), ctl = el('span', 'ctl');
+    ctl.append(action);
+    li.append(stack(name, text), ctl);
+    return li;
+  };
+  const go = (label, id) => {
+    const b = el('button', '', label);
+    b.addEventListener('click', () => goTo(id));
+    return b;
+  };
+  const rows = [el('li', 'grp', t('upd.before'))];
+  for (const b of d.blockers) {
+    const [name, text, label, id] = BLOCKERS[b] || [];
+    rows.push(name ? row(t(name), t(text, [otherSlot(d)]), go(t(label), id)) : row(b, '', el('span')));
+  }
+  let saved = el('span', 'pill on', t('upd.backupDone'));
+  if (!backupSaved) {
+    saved = el('button', '', t('bk.download'));
+    saved.addEventListener('click', exportData);
+  }
+  rows.push(row(t('upd.backup'), t('upd.backupText'), saved));
+  $('upd-todo').replaceChildren(...rows);
+  $('upd-skip-row').hidden = !d.blockers.includes('fireos_image');
+  $('upd-nobackup-row').hidden = backupSaved;
+  renderInstall();
+}
+
+function renderInstall() {
+  if (!upd) return;
+  const skip = $('upd-skip').checked;
+  const blocked = upd.blockers.some((b) => !(b === 'fireos_image' && skip));
+  $('upd-install').disabled = blocked || !(backupSaved || $('upd-nobackup').checked);
+  $('upd-install').textContent = upd.phase === 'failed' ? t('upd.retry') : t('upd.install', [upd.latest]);
+}
+
+async function checkUpdate() {
+  const btn = $('upd-check');
+  btn.disabled = true;
+  btn.textContent = t('upd.checking');
+  try {
+    await api('update_check', true, 40000);
+  } catch (err) {
+    toast(describe(err));
+  }
+  btn.disabled = false;
+  btn.textContent = t('upd.check');
+  await refreshUpdate();
+}
+
+/* Starts the install and follows it; over Fire OS only after a question. The answer comes once the device has
+   checked what it needs (seconds), with its refusal if any. */
+async function installUpdate() {
+  const d = upd;
+  if (d.other_holds === 'fireos' &&
+      !await ask(t('upd.askFireos'), t('upd.askFireosText', [d.latest || '', otherSlot(d)]), t('upd.askFireosYes'), true)) return;
+  $('upd-install').disabled = true;
+  const skip = $('upd-skip').checked && d.blockers.includes('fireos_image');
+  await command('update_install' + (d.latest ? '=' + encodeURIComponent(d.latest) : '') + (skip ? '&skip_image' : ''), true, 40000);
+  await refreshUpdate();
+}
+
+function renderData(x) {
+  const [pill, cls] = DATA_STATES[x.state] || DATA_STATES.none;
+  const ready = x.state === 'ready';
+  setPill('data-state', t(pill), cls);
+  $('data-ready').hidden = !ready;
+  if (ready) {
+    setText('data-size', x.size_mb == null ? DASH : fmtBytes(x.size_mb * 1048576));
+    setText('data-free', x.free_mb == null ? DASH : fmtBytes(x.free_mb * 1048576));
+  }
+  $('data-unused').hidden = x.state !== 'unused';
+  $('data-pending').hidden = x.state !== 'pending';
+  $('data-none').hidden = x.state !== 'none';
+  $('data-pick').disabled = !ready;
+  $('data-restore-need').hidden = ready;
+  $('data-restore').hidden = !x.restore;
+  dataWaits = x.state === 'pending' || x.restore;
+  renderPending();
+  renderSetupData();
+}
+
+/* Formats userdata, after a question: what Fire OS kept there is gone then */
+async function initData() {
+  if (!await ask(t('dat.ask'), t('dat.askText'), t('dat.askYes'), true)) return;
+  $('data-init').disabled = true;
+  if (await command('data_init=erase', true, 120000)) toast(t('dat.created'), true);
+  $('data-init').disabled = false;
+  await refreshUpdate();
+}
+
+async function exportData() {
+  if (!await download('data_export', 'lidar-backup.tar')) return;
+  backupSaved = true;
+  if (upd) renderUpdate(upd);
+}
+
+/* A backup goes onto the data partition, checked, and replaces settings and data at the next start */
+async function importData(file) {
+  if (file.size > BACKUP_MAX) return toast(t('bk.tooLarge'));
+  if (!await ask(t('bk.ask'), t('bk.askText', [file.name]), t('bk.askYes'))) return;
+  try {
+    await api('data_import', OCTET(file), 120000);
+    toast(t('bk.staged'), true);
+  } catch (err) {
+    toast(describe(err));
+  }
+  await refreshUpdate();
 }
 
 /* ---------- voice: what the microphones hear, and the assistant ---------- */
@@ -4151,6 +4750,7 @@ const SETUP = {
   fireos: { title: 'fo.files', skip: true, ready: () => !!fireos && fireos.wifiOk && fireos.dspOk },
   image: { title: 'fo.image', skip: true, ready: () => !imageOffered() || $('wz-image-saved').checked,
     apply: () => !imageOffered() || saveSetting('webui.fireos_image_saved', 'yes') },
+  data: { title: 'dat.title', skip: true, ready: () => !dataOffered() || $('wz-data-init').checked, apply: setupData },
   wifi: { title: 'nav.wifi', skip: true, ready: () => !!wifi && (wifi.state === 'connected' || !!wifi.configured) },
   name: { title: 'wz.name', skip: true, ready: () => !!$('wz-name').value.trim(), apply: saveName },
   voice: { title: 'feature.assistant', skip: true, apply: saveVoice },
@@ -4163,6 +4763,30 @@ let wifi = null;                /* the last ?network answer's wifi */
 let conf = {};                  /* settings as the device holds them, by "feature.key" */
 let confLoaded = false;         /* conf came from the device on this opening; nothing is saved otherwise */
 let voiceKey = { set: false, last4: null };
+
+function dataOffered() { return !!upd && upd.data.state === 'unused'; }
+
+function renderSetupData() {
+  if (!upd) return;
+  const s = upd.data.state;
+  const [pill, cls] = DATA_STATES[s] || DATA_STATES.none;
+  setPill('wz-data-state', t(pill), cls);
+  $('wz-data-state').hidden = false;
+  $('wz-data-have').hidden = !dataOffered();
+  $('wz-data-msg').hidden = dataOffered();
+  setText('wz-data-msg', t(s === 'ready' ? 'wz.dataReady' : s === 'pending' ? 'wz.dataPending' : 'dat.none'));
+  renderSetupNav();
+}
+
+/* Ticked: after the same question as under System, userdata is formatted now, and the restart at the end
+   moves settings and data there */
+async function setupData() {
+  if (!dataOffered() || !$('wz-data-init').checked) return true;
+  if (!await ask(t('dat.ask'), t('dat.askText'), t('dat.askYes'), true)) return false;
+  if (!await command('data_init=erase', true, 120000)) return false;
+  await refreshUpdate();
+  return true;
+}
 
 function imageOffered() { return !!fireos && fireos.imageBytes != null; }
 
@@ -4282,6 +4906,7 @@ function openSetupWifiForm(ssid) {
 function renderSummary() {
   const saved = conf['webui.fireos_image_saved'] === 'yes';
   const files = !!fireos && fireos.wifiOk && fireos.dspOk;
+  const [dataPill, dataCls, dataSum] = upd ? DATA_STATES[upd.data.state] || DATA_STATES.none : [null, '', null];
   const up = !!wifi && wifi.state === 'connected';
   const net = wifi && (up ? wifi.ssid : wifi.configured);
   const voiceLang = $('wz-lang').selectedOptions[0].textContent;
@@ -4291,6 +4916,7 @@ function renderSummary() {
       t(files ? 'fo.kept' : 'fo.incomplete'), files ? 'on' : 'warn'),
     statusRow(t('fo.image'), t(saved ? 'wz.sumImage' : imageOffered() ? 'wz.sumImageNot' : 'wz.sumImageNone'),
       t(saved ? 'com.saved' : 'wz.notSaved'), saved ? 'on' : ''),
+    statusRow(t('dat.title'), dataSum ? t(dataSum) : DASH, dataPill ? t(dataPill) : DASH, dataCls),
     statusRow(t('sec.login'), authOn() ? t('wz.sumLogin', [t('scope.' + auth.auth), t('kind.' + auth.auth_kind)]) : t('wz.sumLoginNone'),
       t(authOn() ? 'wz.protected' : 'wz.open'), authOn() ? 'on' : 'warn'),
     statusRow(t('nav.wifi'), net || t('wz.sumWifiNone'), t(up ? 'wf.connected' : net ? 'com.saved' : 'wz.skipped'), up ? 'on' : ''),
@@ -4333,6 +4959,7 @@ async function finishSetup() {
 async function openSetup() {
   showSetupStep(0);
   refreshFireos();
+  refreshUpdate(true);
   refreshNetwork();
   refreshAuth();
   confLoaded = false;
@@ -4350,6 +4977,7 @@ async function openSetup() {
   $('wz-lang').value = conf['voice.language'];
   $('wz-sens').value = conf['voice.sensitivity'];
   $('wz-image-saved').checked = conf['webui.fireos_image_saved'] === 'yes';
+  $('wz-data-init').checked = false;
   $('wz-key').value = '';
   $('wz-key-result').hidden = true;
   $('wz-place-q').value = '';
@@ -4540,6 +5168,8 @@ function initSetup() {
   $('wz-fireos-pick').addEventListener('click', () => $('fireos-import').click());
   $('wz-fireos-export').addEventListener('click', exportFireos);
   $('wz-image-saved').addEventListener('change', renderSetupNav);
+  $('wz-data-init').addEventListener('change', renderSetupNav);
+  confirmClick($('wz-reboot-now'), 'com.rebootAsk', reboot);
   $('wz-name').addEventListener('input', renderSetupNav);
   $('wz-wifi-scan').addEventListener('click', () => scanWifi($('wz-wifi-scan'), $('wz-wifi-list'), openSetupWifiForm));
   $('wz-wifi-other').addEventListener('click', () => openSetupWifiForm(''));
@@ -4758,6 +5388,7 @@ function relang() {
     renderSetupFireos();
     renderSetupWifi();
     renderSetupImage();
+    renderSetupData();
     renderKey();
     renderPlace();
   } else {
@@ -4795,6 +5426,7 @@ async function start() {
   every(VOICE_MS, () => !document.hidden && view === 'voice' && isAdmin(), refreshVoice);
   every(NETWORK_MS, () => !document.hidden && (NET_VIEWS.includes(view) || (view === 'setup' && SETUP_STEPS[setupStep] === 'wifi')),
     refreshNetwork);
+  every(UPDATE_MS, () => !document.hidden && view === 'system' && updateRunning(), refreshUpdate);
   every(LOG_MS, () => !document.hidden && view === 'debug' && debugTab === 'log' && $('log-follow').checked &&
     $('log-src').value === 'current', refreshLog);
   started = true;

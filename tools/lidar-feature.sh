@@ -12,8 +12,9 @@
 # They live in a plain file, one "key=value" per line:
 #   feature.<name>=0|1
 #   <name>.<key>=<value>
-# By default that is /etc/lidar.conf on the root filesystem of the slot
-# that booted (LIDAR_CONF overrides the path). It belongs to the OS, not to
+# By default that is /etc/lidar.conf, a link (lidar-data) to the file on the
+# data partition, or without one on the root filesystem of the slot that
+# booted (LIDAR_CONF overrides the path). It belongs to the OS, not to
 # the bootloader: the U-Boot environment only holds boot state. Missing or
 # invalid entries fall back to the defaults below.
 #
@@ -34,12 +35,18 @@
 #                                   with the file as it was at boot)
 #        lidar-feature apply       (the speaker settings onto the sound
 #                                   card; init runs it at boot)
-#        lidar-feature keep <dir>  (bind <dir> from the booted slot: where
+#        lidar-feature keep <dir>  (bind <dir> from the data partition, or
+#                                   without one from the booted slot: where
 #                                   services keep data across reboots)
 #
 # Changes take effect on the next boot, except the live settings (see
 # is_live): what reads them picks a change up at once.
-CONF=${LIDAR_CONF:-/media/system/etc/lidar.conf}
+CONF=${LIDAR_CONF:-/etc/lidar.conf}
+# the file itself: a change replaces it, which must not replace the link
+if [ -L "$CONF" ]; then
+	real=$(readlink -f "$CONF" 2>/dev/null)
+	CONF=${real:-$(readlink "$CONF")}
+fi
 
 # name category default description
 FEATURES='
@@ -169,11 +176,17 @@ conf_put_locked() {
 	return $rc
 }
 
-# <dir> of the booted slot, bound to <dir>: the slot's filesystem is made
-# writable underneath while its mount at /media/system stays read-only.
+# <dir> of the data partition, bound to <dir>. Without a data partition,
+# <dir> of the booted slot: the slot's filesystem is made writable
+# underneath while its mount at /media/system stays read-only.
 keep_locked() {
 	slot=/media/system
 	mountpoint -q "$1" && return 0
+	if mountpoint -q /media/data; then
+		mkdir -p "/media/data$1" && chmod 700 "/media/data$1" &&
+			mkdir -p "$1" && mount --bind "/media/data$1" "$1"
+		return
+	fi
 	if [ ! -d $slot/etc ]; then
 		echo "booted slot not mounted: nowhere to keep $1" >&2
 		return 1

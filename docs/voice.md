@@ -109,7 +109,7 @@ Claude).
   `lidar-assistant -t -d /tmp/x` shows answers as you type (on a clock of
   its own, for tests, and away from the service's alarms).
 - **Timers** run on the time since boot and are gone after a reboot.
-  **Alarms** are kept on the booted slot (`/var/lib/lidar-assistant`), in
+  **Alarms** are kept across reboots (`/var/lib/lidar-assistant`), in
   the time zone of `voice timezone` (a POSIX TZ string, e.g.
   `CET-1CEST,M3.5.0,M10.5.0/3`); they are neither set nor do they ring
   before the clock came from the network (`/run/lidar-time.synced`), and
@@ -227,9 +227,9 @@ lidar-models status | verify | remove en
 - Every file is pinned by URL and sha256 in the script. A download is
   checked before it is unpacked, the result is checked again, and only then
   the `current` symlink switches; the other language is removed afterwards.
-- They live in `/var/lib/lidar-models` on the booted slot
-  (`current/stt`, `current/tts`, `current/info`). Flashing a new system
-  image removes them.
+- They live in `/var/lib/lidar-models` (`current/stt`, `current/tts`,
+  `current/info`): on the data partition if there is one, otherwise on
+  the booted slot, where flashing a new system image removes them.
 - The image's filesystem is 256 MB on a partition of about 1.2 GB. An
   install first grows the mounted filesystem to its partition
   (`resize2fs`; `lidar-models grow-fs` does only that): one language alone

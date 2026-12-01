@@ -101,7 +101,7 @@ stage() { # group dir
 	if fireos_mount; then
 		if [ -n "$kept" ]; then
 			changed=
-			store "$1" "$(src_of "$1")" || log "$1: cannot update the copy on the slot"
+			store "$1" "$(src_of "$1")" || log "$1: cannot update lidar's copy"
 			[ -z "$changed" ] || log "$1: copy from Fire OS updated"
 			# a copy that could not be written: straight from Fire OS
 			complete "$1" "$src" || src=$(src_of "$1")
@@ -118,7 +118,7 @@ stage() { # group dir
 		known "$1" "${p##*/}" && [ -f "$p" ] && cp "$p" "$2/"
 	done
 	fireos_umount
-	if [ "$src" = "$DIR/$1" ]; then log "$1: from the copy on the slot"; else log "$1: from Fire OS"; fi
+	if [ "$src" = "$DIR/$1" ]; then log "$1: from lidar's copy"; else log "$1: from Fire OS"; fi
 }
 
 status() {

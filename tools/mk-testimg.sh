@@ -145,6 +145,11 @@ clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
 install -m755 "$T/lidar-dsp" "$T/initramfs/usr/bin/lidar-dsp"
 aarch64-linux-gnu-gcc -O2 -Wall -static -o "$T/lidar-xmodem" /work/tools/lidar-xmodem.c
 install -m755 "$T/lidar-xmodem" "$T/initramfs/usr/bin/lidar-xmodem"
+# HTTPS with a checked certificate, for lidar-update
+clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
+	-std=gnu11 -O2 -Wall -Wextra -Wno-nullability-completeness \
+	-s -o "$T/lidar-fetch" /work/tools/lidar-fetch.c -lssl -lcrypto
+install -m755 "$T/lidar-fetch" "$T/initramfs/usr/bin/lidar-fetch"
 clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
 	-std=gnu11 -O2 -Wall -Wextra -Wno-nullability-completeness \
 	-s -o "$T/lidar-player" /work/tools/lidar-player.c -lasound
@@ -227,6 +232,8 @@ install -m755 /work/tools/lidar-time.sh "$T/initramfs/usr/bin/lidar-time"
 install -m755 /work/tools/lidar-models.sh "$T/initramfs/usr/bin/lidar-models"
 install -m755 /work/tools/lidar-wake.sh "$T/initramfs/usr/bin/lidar-wake"
 install -m755 /work/tools/lidar-airplay.sh "$T/initramfs/usr/bin/lidar-airplay"
+install -m755 /work/tools/lidar-data.sh "$T/initramfs/usr/bin/lidar-data"
+install -m755 /work/tools/lidar-update.sh "$T/initramfs/usr/bin/lidar-update"
 # Thread border router: ot-br-posix, pinned, built for musl against the
 # sysroot like the tools above. Its sources (with submodules) are cached in
 # /src. The vendor and product name end up in the border agent's mDNS
@@ -519,9 +526,12 @@ done
 if [ -z "$slot" ] || ! mount -o ro -t ext4 "/dev/disk/by-partlabel/system_$slot" /media/system; then
 	echo "lidar: booted slot not mounted (lidar.slot='$slot'): no /etc/lidar.conf, defaults apply" > /dev/kmsg
 fi
+# Settings and data: on the data partition if there is one, on the slot
+# otherwise; /etc/lidar.conf points at the settings from here on
+lidar-data boot
 # The settings as this boot started with them: "lidar-feature pending" tells
 # a change from a change undone (holds the secrets too: root only)
-(umask 077; cp /media/system/etc/lidar.conf /run/lidar.conf.boot 2>/dev/null || : > /run/lidar.conf.boot)
+(umask 077; cp /etc/lidar.conf /run/lidar.conf.boot 2>/dev/null || : > /run/lidar.conf.boot)
 # Light-ring animation until the last boot job touches /run/boot-done
 if lidar-feature enabled bootanim; then
 	lidar-bootanim /run/boot-done &
@@ -759,6 +769,13 @@ fi
 		fi
 	fi
 	touch /run/boot-done
+) &
+# An update that just booted is good once the boot is done and the system
+# stayed up for half a minute after it (lidar-update)
+(
+	while [ ! -e /run/boot-done ]; do sleep 1; done
+	sleep 30
+	lidar-update confirm
 ) &
 # BusyBox init becomes PID 1: it runs the shells from /etc/inittab and reaps
 # orphaned processes (a plain shell as PID 1 leaves them as zombies).

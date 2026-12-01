@@ -97,3 +97,13 @@ the manual way needs: Kaeru fastboot already on the device, your own
 USB access uses [fastboot.js](https://github.com/kdrag0n/fastboot.js) v1.1.3
 (MIT), vendored unmodified in `installer/vendor/` with its licence and
 checksum.
+
+## Updating
+
+Once lidar runs, a newer release is installed from the web interface
+(System, "Updates") or with `lidar-update install`: it goes onto the other
+system slot, and the Echo falls back by itself if it does not start. Set
+up the data partition first so the settings survive; see
+[services](services.md#data-partition-backup-and-updates). U-Boot is only
+updated by flashing `boot_a` again as above.
+

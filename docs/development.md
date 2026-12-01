@@ -30,12 +30,15 @@
 | `tools/lidar-assistant/` | voice assistant core (`assistant` service): English and German grammar for timers, alarms, volume, music, time, date and the weather, the actions behind it (also as a tool list for a language model), spoken answers as text, the weather from Open-Meteo (`weather.cc`); `lang/*.txt` hold each language's phrases and word lists, `build.sh test` runs its tests on the build host |
 | `tools/lidar-claude/` | asks Claude (Anthropic Messages API, streamed, over OpenSSL) what the assistant's grammar does not understand, with the assistant's actions as tools; speaks each sentence as it arrives |
 | `tools/lidar-stt/` | speech recognition after the wake word (`lidar-stt`, Kroko on sherpa-onnx, kept loaded) and `lidar-tee`, which hands it a copy of `lidar-voice`'s audio without ever waiting; `build.sh` fetches the pinned sherpa-onnx |
-| `tools/lidar-radio.sh` | the EFR32 radio for Zigbee and Thread at once: uploads the multi-PAN RCP if needed and runs `cpcd`, `zigbeed` with its TCP bridge, and `otbr-agent`, with both networks kept on the booted slot |
-| `tools/lidar-bluetooth.sh` | Bluetooth speaker: bluetoothd, bluealsa and its player, pairing mode on the action button with LED ring and sounds, the phone's volume tied to `lidar-volume`, pairing keys kept on the booted slot |
+| `tools/lidar-radio.sh` | the EFR32 radio for Zigbee and Thread at once: uploads the multi-PAN RCP if needed and runs `cpcd`, `zigbeed` with its TCP bridge, and `otbr-agent`, with both networks kept across reboots |
+| `tools/lidar-bluetooth.sh` | Bluetooth speaker: bluetoothd, bluealsa and its player, pairing mode on the action button with LED ring and sounds, the phone's volume tied to `lidar-volume`, pairing keys kept across reboots |
 | `tools/lidar-efr32.sh` | the EFR32's Gecko bootloader from the SoC: start the application, upload an image, exchange bytes with the application |
 | `tools/lidar-wifi.sh` | Wi-Fi client from `wifi ssid`/`passphrase` (`wifi` service): start, stop, status and scan; used at boot and by the web interface |
-| `tools/lidar-fireos.sh` | the files lidar takes from Fire OS (Wi-Fi firmware, speaker tuning): kept on the booted slot, staged at boot, backup export and import |
-| `tools/lidar-time.sh` | the clock (no RTC on this board): NTP once the network is up, the last synced time saved on the booted slot and set at the next boot |
+| `tools/lidar-fireos.sh` | the files lidar takes from Fire OS (Wi-Fi firmware, speaker tuning): a copy kept across reboots, staged at boot, backup export and import |
+| `tools/lidar-time.sh` | the clock (no RTC on this board): NTP once the network is up, the last synced time saved and set at the next boot |
+| `tools/lidar-data.sh` | where settings and data live: the data partition (`userdata`) or the booted slot; setting it up, the one-off move, backup export and import |
+| `tools/lidar-update.sh` | updates: a release's image onto the other slot, checked, then U-Boot's A/B switch with fall-back; confirms a good boot |
+| `tools/lidar-fetch.c` | HTTPS GET with a checked certificate, for `lidar-update` |
 | `tools/lidar-models.sh` | speech models of the voice assistant: downloads the recognizer and the voice of one language on the device, pinned by sha256; grows the system filesystem to its partition |
 | `tools/lidar-xmodem.c` | XMODEM-CRC sender for the EFR32's Gecko bootloader |
 | `tools/lidar-dsp.c` | speaker tuning as on Fire OS (`dsp` service): volume-dependent FIR EQ, parametric EQ, 4-band compressor/limiter, from the owner's Fire OS configuration |

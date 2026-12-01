@@ -104,7 +104,7 @@ level() { # -> P, the brightness in percent, also published for lidar-viz
 	if [ -n "$als" ]; then
 		# re-read only when lidar.conf changed (mtime and inode; a change
 		# replaces the file): a lidar-feature fork is not free
-		m=$(stat -c '%Y %i' /media/system/etc/lidar.conf 2>/dev/null)
+		m=$(stat -L -c '%Y %i' /etc/lidar.conf 2>/dev/null)
 		if [ "$m" != "${dim_at-unread}" ] || [ -z "$dim_min" ]; then
 			dim_at=$m
 			dim_min=$(lidar-feature get ring min_brightness 2>/dev/null)

@@ -68,20 +68,25 @@ Each service switch and each setting sits in the category it belongs to:
 - **Security:** the login (below), `webui listen`, and `telnet` with
   `telnet listen`. Switching `telnet` on asks first: it is a root shell
   without a password for everyone on the USB network.
-- **System:** release and kernel, reboot, "Run setup again", the `webui`
-  service (switching it off asks first) and `webui storage_mb`, the files
-  from Fire OS with backup and restore, and the download of the Fire OS
-  image.
+- **System:** release and kernel, updates and the data partition with the
+  backup of settings and data (see [Updates and the data
+  partition](#updates-and-the-data-partition)), reboot, "Run setup again",
+  the `webui` service (switching it off asks first) and `webui storage_mb`,
+  the files from Fire OS with backup and restore, and the download of the
+  Fire OS image with "I saved the file" (`webui fireos_image_saved`).
 - **Debug:** the kernel log with a filter and live follow, the previous
   boot's log from pstore (after a crash or a warm reboot), processes,
   storage, mounts and modules.
 - **Files:** a read-only file browser with text preview (first 256 KB) and
   download. Device nodes, `/proc/kmsg`, `/proc/kcore`, process memory and
   debugfs are refused: reading some of them blocks, and debugfs register
-  dumps of clock-gated blocks can stall the bus. `lidar.conf` on the
-  booted slot and its copy from boot (`/run/lidar.conf.boot`) are refused
-  too, because they hold the Wi-Fi passphrase, the API key and the login's
-  hash. Everything else is served.
+  dumps of clock-gated blocks can stall the bus. The settings file is
+  refused too, by every path that reaches it (`/etc/lidar.conf`, the link,
+  and the file on the slot or on the data partition), as are its copy from
+  boot (`/run/lidar.conf.boot`) and a restored backup waiting for the next
+  boot (`/media/data/.restore`), because they hold the Wi-Fi passphrase,
+  the API key and the login's hash; a path is resolved before the check, so
+  no other link leads there. Everything else is served.
 
 A switch, slider or choice is sent the moment it is used, and its row says
 what became of it. What waits for a reboot is the Echo's to say
@@ -142,10 +147,15 @@ again" under System starts it later. Every step can be skipped.
    Fire OS is still on `system_a`. The partition is only read, never
    mounted. The image is private: keep it, never share or publish it.
    Ticking "I saved the file" sets `webui fireos_image_saved`.
-4. *Wi-Fi*: scan and join, as under Wi-Fi.
-5. *Device name*: the name phones show for the Bluetooth speaker
+4. *Data partition*: offered while `userdata` is not lidar's yet, with what
+   moves there and what setting it up erases (see below). Ticked, "Next"
+   asks once more in the same dialog as System, then formats it
+   (`lidar-data init --erase`); the restart at the end, which the summary
+   offers, moves settings and data over.
+5. *Wi-Fi*: scan and join, as under Wi-Fi.
+6. *Device name*: the name phones show for the Bluetooth speaker
    (`bluetooth name`), after a reboot. It is not a network hostname.
-6. *Voice assistant*: wake word, language, sensitivity and the Claude API
+7. *Voice assistant*: wake word, language, sensitivity and the Claude API
    key (the `voice` settings), and optionally the place for the weather,
    found and stored as under Voice. The web interface never returns the
    key, only whether one is set and its last four characters. "Test key"
@@ -171,6 +181,95 @@ TLS connection and the certificate check work), the `fireos_image` stream
 of the setup were walked through in a desktop browser against a mock
 backend, not against the Echo.
 
+## Updates and the data partition
+
+An update (`lidar-update`) writes a release onto the system slot that does
+not run and has U-Boot try it at the next start; the settings and data
+that have to survive it live on the data partition (`lidar-data`), which
+an update leaves alone. System has a card for each:
+
+- **Updates:** the release that runs and its slot, and the newest release
+  once "Check for updates" asked for it (`lidar-update check`, a few
+  seconds, needs Wi-Fi). With a newer one the card lists what keeps the
+  update from starting, each with what to do and a button to the card that
+  does it: no data partition (Data partition), lidar's copy of the Fire OS
+  files incomplete (Fire OS files), the Fire OS image not saved (Fire OS
+  image, where "I saved the file" sets `webui fireos_image_saved`). While
+  the other slot still holds Fire OS, the card says that installing erases
+  it there for good, the install asks once more, and a checkbox continues
+  without the saved image (`--skip-image-backup`). The install button also
+  waits for a backup of settings and data downloaded from the page since it
+  was loaded, or for "Continue without a backup". While the update runs
+  (minutes: about 256 MB), a bar follows the download of the release it
+  installs (one that just moves while the total is unknown), then
+  "Checking the written image"; the page asks every 2 s while System is
+  open, and the update carries on without it. Once written, "Reboot now"
+  starts it, and the card says that the Echo goes back to the release
+  before by itself should the new one fail to start three times in a row.
+  After the restart one line says how it went, with the date (UTC; none if
+  the clock was not set yet when the Echo started): updated to the new
+  release, or it did not start and the Echo is back on the one before. A
+  failed update shows why, and "Try again".
+- **Data partition:** in use (with size and free space), set up and waiting
+  for a restart, not set up, or not present. Not set up, the card says what
+  moves there (settings, pairings, the copy of the Fire OS files, the
+  speech models: on the slot they are lost when it is replaced) and what
+  setting it up erases: what Fire OS stored on `userdata`, its own settings
+  and account data, not Fire OS itself. "Set up…" asks in a dialog first,
+  with a red confirm button, as the install over Fire OS does; the restart
+  moves settings and data over.
+- **Backup**, in the same card: "Download settings backup"
+  (`lidar-backup.tar` from `lidar-data export`: settings and data without
+  the speech models) with the warning that it holds the Wi-Fi passphrase,
+  the API key, the login's hash and the pairing keys, and "Restore settings
+  backup…" (only onto the data partition; asks first): `lidar-data import`
+  checks it, and it replaces settings and data at the next restart, which
+  the card offers. The Fire OS files card names its pair "Download Fire OS
+  files backup" and "Restore Fire OS files backup…".
+
+Until the first answer to `update` the two cards say that they are reading
+the status, and if it fails, "Could not read the update status" with
+"Try again".
+
+A new data partition and a restored backup also show the "Reboot now" bar
+at the top. The API, for the USB network only:
+
+- `update`: `lidar-update status` and `lidar-data status` in one object:
+  `{"version": "v0.0.1", "slot": "b", "other_holds": "fireos", "latest":
+  "v0.0.2", "blockers": ["fireos_image"], "phase": "idle", "target": null,
+  "progress": null, "failure": null, "pending": null, "last": {"result":
+  "ok", "version": "v0.0.1", "from": "v0.0.0", "time": 1795000000}, "data":
+  {"state": "ready", "size_mb": 4652, "free_mb": 4511, "restore": false}}`.
+  `other_holds` is `fireos`, `lidar` or `other`, and `null` with `blockers`
+  empty while an update runs; `blockers` holds `data`, `fireos_copy` and
+  `fireos_image`; `phase` is `idle`, `download`, `verify`, `ready` or
+  `failed`, with `target` (the release being installed, `local` for an
+  image file of one's own) and `progress` (`{"bytes": ..., "total": ...}`,
+  `total` 0 if unknown) while downloading, `target` while verifying, and
+  `failure` (why) when failed; `pending` is the release that waits for the
+  restart or its confirmation; `last.result` is `ok` or `rolled_back`;
+  `data.state` is `ready`, `pending`, `unused` or `none`, `restore` whether
+  a restored backup waits for the restart. (Why an update failed is not
+  `error`: that is the key of a request that failed.)
+- `update_check` (command): `{"latest": "v0.0.2"}`, or the error.
+- `update_install[=<version>][&skip_image]` (command): `lidar-update
+  install --detach` (the newest release without a version;
+  `--skip-image-backup` with `skip_image`), which returns once it is past
+  its checks and goes on in a session of its own; answers `{"ok": true}`,
+  or with its refusal: an update already running, a blocker, no answer
+  from the release server.
+- `data_init=erase` (command): `lidar-data init --erase`; without `=erase`
+  it refuses.
+- `data_export`: the backup as `lidar-backup.tar`.
+- `data_import` (POST, `application/octet-stream`, at most 64 MB): a backup
+  for `lidar-data import`, `{"ok": true}` or its refusal.
+
+Not yet tried on the Echo: the cards and the setup's step were walked
+through in a desktop and a phone browser against a mock backend, in every
+state, and the CGI was checked with `sh -n` and its status parsing with
+sample output, not run against `lidar-update` and `lidar-data` on the
+device.
+
 ## Login
 
 The owner can protect the web interface with one PIN (digits
@@ -192,9 +291,10 @@ the page says so when a PIN is chosen there.
 
 - **What is stored.** Only a sha512-crypt hash with a random salt
   (`cryptpw -m sha512`) in `webui auth_hash`, in `lidar.conf`, which only
-  root can read and the file browser refuses. The PIN or password reaches
-  `cryptpw` on standard input and is never an argument, a log line or a
-  file. A login is checked by hashing it again with the stored salt.
+  root can read and the file browser refuses; the backup of settings and
+  data (`data_export`) holds it too. The PIN or password reaches `cryptpw`
+  on standard input and is never an argument, a log line or a file. A
+  login is checked by hashing it again with the stored salt.
 - **Sessions.** A login puts a random token (32 bytes from `/dev/urandom`)
   into the cookie `lidar_session` (`HttpOnly`, `SameSite=Strict`), good for
   30 days. The Echo keeps only its SHA-256, under `/run/lidar-webauth`, so
@@ -213,11 +313,11 @@ the page says so when a PIN is chosen there.
 - **What a login does not do.** It does not make a client admin: with or
   without it, everything that changes the device or reads more than its
   status (Wi-Fi and Bluetooth control, services and settings, logs, files,
-  reboot, the login itself) is only answered for clients on the USB network
-  (`169.254.0.0/16`). Over Wi-Fi a logged-in client gets the dashboard, the
-  volume, music and the network status, as every Wi-Fi client does without
-  a login set. Changing or removing the login needs a session or the
-  current PIN or password.
+  updates, the data partition and its backup, reboot, the login itself) is
+  only answered for clients on the USB network (`169.254.0.0/16`). Over
+  Wi-Fi a logged-in client gets the dashboard, the volume, music and the
+  network status, as every Wi-Fi client does without a login set. Changing
+  or removing the login needs a session or the current PIN or password.
 - **Forgotten.** Restart the Echo and, once the ring lights up (the boot
   animation; not while plugging in, where Volume up alone enters U-Boot's
   fastboot), hold **Volume up** and **Volume down** together until the
