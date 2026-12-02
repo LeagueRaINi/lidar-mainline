@@ -24,7 +24,9 @@
 .stepper button { position: relative; justify-content: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px 0 8px;
   border-radius: 12px; background: transparent; color: var(--muted); font-size: .95rem; font-weight: 550; }
 .stepper button:hover:not(:disabled) { background: var(--btn); color: var(--fg); }
-.stepper button:disabled { opacity: .55; }
+/* not reached yet: muted but readable, a dashed circle */
+.stepper button:disabled { background: transparent; color: var(--muted); }
+.stepper button:disabled .n { border-style: dashed; border-color: var(--field-line); }
 /* the line between two circles: from below this one's glow ring (centre 22 + radius 13 + ring 4) to above
    the next one's (next centre 22 + 44 + gap 6, minus 17), so it never crosses a ring */
 .stepper button:not(:last-child)::after { content: ""; position: absolute; left: 20px; top: 41px; width: 2px; height: 10px;
@@ -35,11 +37,19 @@
 .stepper button[aria-current="step"] .n { border-color: var(--accent); background: var(--accent); color: var(--on-accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
 .stepper button.done { color: var(--fg); }
-.stepper button.done .n { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-soft); color: transparent; }
-.stepper button.done .n::before { content: ""; position: absolute; inset: 0; margin: auto; width: 13px; height: 13px; background: var(--ok);
+.stepper button.done .n, .stepper button.skipped .n { color: transparent; }
+.stepper button.done .n { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-soft); }
+.stepper button.done .n::before, .stepper button.skipped .n::before { content: ""; position: absolute; inset: 0; margin: auto;
+  width: 13px; height: 13px; background: var(--ok);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .stepper button.done::after { background: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+/* skipped: neutral, a dash instead of the check */
+.stepper button.skipped .n { border-color: var(--field-line); background: var(--btn); }
+.stepper button.skipped .n::before { width: 10px; height: 2px; border-radius: 2px; background: var(--muted); -webkit-mask: none; mask: none; }
+.stepper button.skipped .st { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-left: auto;
+  color: var(--muted); font-size: .8rem; font-weight: 500; }
+.step-now { display: none; }
 .rail-help { margin-top: 20px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); font-size: .85rem; }
 
 /* steps */
@@ -50,16 +60,10 @@
 .inst h2 { font-size: clamp(1.6rem, 2.6vw, 2rem); font-weight: 740; letter-spacing: -.025em; line-height: 1.15; }
 .lead { margin-top: 8px; color: var(--muted); font-size: 1.03rem; }
 .inst h3 { font-size: 1.05rem; font-weight: 650; letter-spacing: -.005em; }
-.inst .card { padding: 22px 24px; border-radius: 18px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface) 60%); }
 .inst .card > * + * { margin-top: 14px; }
 .inst main code { padding: .08em .36em; border-radius: 6px; background: var(--code); border: 1px solid var(--line); }
 .inst pre code, .inst .pill code { padding: 0; border: 0; background: none; }
 .ch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-
-/* pills with a status dot */
-.inst main .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px 3px 9px; font-size: .78rem; font-weight: 600; }
-.inst main .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .75; }
 
 /* the release card: the one-click path */
 #release-card { position: relative; overflow: hidden; isolation: isolate;
@@ -69,20 +73,23 @@
   border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 16%, transparent), transparent); }
 #release-card .ch h3 { font-size: 1.15rem; }
 #release-get { min-width: 260px; }
+#release-links .btn { white-space: normal; overflow-wrap: anywhere; text-align: left; min-height: 40px; padding: 6px 14px; }
 #release-get-bar { gap: 10px 16px; }
 .get-sub { color: var(--muted); font-size: .88rem; }
 #release-note:empty { display: none; }
 
+/* the image files: one button and one status per file */
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pick .meta:empty { display: none; }
+.bar-note { color: var(--muted); font-size: .88rem; }
+/* the last step: what to do when the web interface does not answer, per system */
+.net-help { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+
 /* fields */
 input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; flex: none; }
-input[type=file] { font: inherit; font-size: .88rem; color: var(--muted); max-width: 100%; }
-input[type=file]::file-selector-button { font: inherit; font-weight: 550; color: var(--fg); background: var(--surface);
-  border: 1px solid var(--line); border-radius: 10px; min-height: 34px; padding: 0 14px; margin-right: 12px; cursor: pointer;
-  transition: background .12s, border-color .12s; }
-input[type=file]::file-selector-button:hover { background: var(--btn); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-select { font: inherit; color: var(--fg); background: var(--field); border: 1px solid var(--field-line); border-radius: 9px;
-  min-height: 36px; padding: 0 10px; }
-progress { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border: 0; border-radius: 99px;
+select { font: inherit; color: var(--fg); background: var(--field); border: 1px solid var(--field-line); border-radius: 10px;
+  min-height: 36px; padding: 0 11px; }
+progress { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border: 0; border-radius: 99px;
   background: var(--track); overflow: hidden; display: block; }
 progress::-webkit-progress-bar { background: var(--track); border-radius: 99px; }
 progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--glow)); border-radius: 99px; transition: width .2s; }
@@ -131,7 +138,9 @@ figure.echo-top figcaption { text-align: center; color: var(--muted); font-size:
 @media (prefers-reduced-motion: reduce) { figure.echo-top circle { animation: none; } }
 /* underside: the contacts with their signals marked, a table, the jig in place */
 figure.echo-pads { position: relative; margin-top: 18px; }
-figure.echo-pads img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 20px 40px -28px var(--shade); }
+.pads-view { position: relative; border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 20px 40px -28px var(--shade); }
+.pads-in { position: relative; }
+figure.echo-pads img { display: block; width: 100%; height: auto; border-radius: 14px; }
 figure.echo-pads svg { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 100 / 41.94; pointer-events: none; }
 figure.echo-pads circle { fill: none; stroke-width: .55; }
 figure.echo-pads circle.sig { stroke: #4ade80; }
@@ -152,17 +161,17 @@ table.pads th { color: var(--muted); font-weight: 600; font-size: .8rem; letter-
 table.pads tr:last-child td { border-bottom: 0; }
 table.pads tr.hot td { color: var(--bad); font-weight: 600; background: color-mix(in srgb, var(--bad-soft) 60%, transparent); }
 
-/* confirm dialog */
-dialog { width: min(92vw, 480px); padding: 24px; border: 1px solid var(--line); border-radius: 20px;
+/* confirm dialog, as the web interface's: its backdrop only darkens */
+dialog { width: min(92vw, 440px); padding: 24px; border: 1px solid var(--line); border-radius: 20px;
   background: var(--surface); color: var(--fg); box-shadow: 0 40px 90px -20px rgba(0, 0, 0, .6); }
-dialog::backdrop { background: rgba(5, 8, 12, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+dialog::backdrop { background: rgba(5, 8, 12, .6); }
 dialog > * + * { margin-top: 14px; }
 dialog h3 { font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; }
 dialog .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; padding: 14px 16px; border-radius: 12px;
   background: var(--code); border: 1px solid var(--line); font-size: .92rem; }
 dialog .kv dt { color: var(--muted); }
 dialog .kv dd { overflow-wrap: anywhere; font-weight: 550; }
-dialog .bar { margin-top: 20px; }
+dialog .bar { margin-top: 22px; }
 
 /* narrower screens: the steps become a row of numbers above the current step */
 @media (max-width: 960px) {
@@ -173,7 +182,8 @@ dialog .bar { margin-top: 20px; }
     border-radius: 16px; background: var(--surface); }
   .stepper button { flex-direction: column; justify-content: center; gap: 4px; min-height: 58px; padding: 4px 0;
     font-size: .74rem; }
-  .stepper button span:not(.n) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .stepper button .lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .stepper button.skipped .st { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .stepper button:not(:last-child)::after { left: calc(50% + 17px); right: calc(-50% + 17px); top: 17px; width: auto; height: 2px; }
   .stepper button[aria-current="step"] { background: transparent; color: var(--accent-ink); }
 }
@@ -181,12 +191,24 @@ dialog .bar { margin-top: 20px; }
   .page-head { padding: 28px 0 24px; }
   .facts-i { flex-direction: column; gap: 8px; font-size: .9rem; }
   .shell { padding-bottom: 64px; }
-  .stepper button span:not(.n) { display: none; }
+  /* only the numbers stay visible; the names remain for screen readers, the current one shows below the row */
+  .stepper button .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .stepper button { min-height: 44px; }
   .stepper button:not(:last-child)::after { top: 21px; }
-  .inst .card { padding: 18px; }
+  .step-now { display: block; margin-top: 8px; text-align: center; color: var(--accent-ink); font-size: .9rem; font-weight: 600; }
   .rows li { align-items: flex-start; }
   .pads-detail { grid-template-columns: minmax(0, 1fr); }
+  /* the photo zooms to the contact window, so its labels can be read */
+  .pads-view { overflow: hidden; aspect-ratio: 32 / 24; }
+  .pads-in { width: 312.5%; margin-left: -187.5%; }
+  figure.echo-pads img { border-radius: 0; }
+  /* the table: one block per contact, each value under its column's name */
+  table.pads thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.pads tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  table.pads tr:last-child { border-bottom: 0; }
+  table.pads td { display: flex; gap: 10px; padding: 2px 10px; border-bottom: 0; }
+  table.pads td::before { content: attr(data-label); flex: none; width: 7.5rem; color: var(--muted); font-size: .78rem;
+    font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding-top: .15em; }
   #release-get { min-width: 0; width: 100%; }
   #release-links .btn { flex: 1 1 100%; }
   .inst main section > .bar button.link { order: 3; flex-basis: 100%; padding: 4px 0; text-align: center; }

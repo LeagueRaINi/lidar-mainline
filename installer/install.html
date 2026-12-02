@@ -30,34 +30,45 @@
   <symbol id="i-usb" viewBox="0 0 24 24"><path d="M12 21V8M12 8l-3-4h6zM12 16l-4-2.5V11M12 13.5l4-2V9"/><circle cx="12" cy="19.5" r="1.5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
   <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M13.5 5H19v5.5M19 5l-8 8M17 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/></symbol>
 </svg>
 
 <a class="skip" href="#main" data-i18n="ins.skip">Skip to the installer</a>
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand-lp" href="./" aria-label="lidar-mainline, project page" data-i18n-aria="nav.projectPage">
+    <a class="brand-lp" href="./" target="_blank" rel="noopener" aria-label="lidar-mainline, project page (opens in a new tab)" data-i18n-aria="nav.projectPage">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><g class="spin"><circle class="arc t1" cx="16" cy="16" r="12" pathLength="100" stroke-dasharray="34 100"/><circle class="arc t2" cx="16" cy="16" r="12" pathLength="100" stroke-dasharray="18 100" stroke-dashoffset="-16"/><circle class="arc head" cx="16" cy="16" r="12" pathLength="100" stroke-dasharray="7 100" stroke-dashoffset="-27"/></g></svg>
       <span>lidar-mainline</span>
     </a>
     <nav class="links" aria-label="Project" data-i18n-aria="nav.project">
-      <a href="./#features" target="_blank" rel="noopener" data-i18n="nav.features">Features</a>
-      <a href="./#interface" target="_blank" rel="noopener" data-i18n="nav.interface">Interface</a>
-      <a href="./#voice" target="_blank" rel="noopener" data-i18n="nav.voice">Voice</a>
+      <a href="./#features" target="_blank" rel="noopener"><span data-i18n="nav.features">Features</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
+      <a href="./#interface" target="_blank" rel="noopener"><span data-i18n="nav.interface">Interface</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
+      <a href="./#voice" target="_blank" rel="noopener"><span data-i18n="nav.voice">Voice</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
       <a href="install.html" aria-current="page" data-i18n="nav.install">Install</a>
-      <a href="./#faq" target="_blank" rel="noopener" data-i18n="nav.faq">FAQ</a>
+      <a href="./#faq" target="_blank" rel="noopener"><span data-i18n="nav.faq">FAQ</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
     </nav>
     <div class="top-act">
       <div class="langsw" role="radiogroup" aria-label="Language" data-i18n-aria="com.language" hidden><button type="button" role="radio" data-lang="en" lang="en">EN</button><button type="button" role="radio" data-lang="de" lang="de">DE</button></div>
       <button id="theme" class="ghost icon-btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg><span class="sr" id="theme-label">Theme</span></button>
       <a class="btn ghost icon-btn" href="https://github.com/LeagueRaINi/lidar-mainline" target="_blank" rel="noopener" title="Source on GitHub" data-i18n-title="nav.source"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><span class="sr" data-i18n="nav.source">Source on GitHub</span></a>
+      <button class="ghost icon-btn menu-btn" type="button" popovertarget="menu" title="Menu" data-i18n-title="nav.menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg><span class="sr" data-i18n="nav.menu">Menu</span></button>
     </div>
+    <nav class="menu" id="menu" popover aria-label="Project" data-i18n-aria="nav.project">
+      <a href="./#features" target="_blank" rel="noopener"><span data-i18n="nav.features">Features</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
+      <a href="./#interface" target="_blank" rel="noopener"><span data-i18n="nav.interface">Interface</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
+      <a href="./#voice" target="_blank" rel="noopener"><span data-i18n="nav.voice">Voice</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
+      <a href="install.html" aria-current="page" data-i18n="nav.install">Install</a>
+      <a href="./#faq" target="_blank" rel="noopener"><span data-i18n="nav.faq">FAQ</span><svg class="i ext" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
+    </nav>
   </div>
 </header>
 
 <div class="page-head backdrop">
   <div class="wrap">
-    <p class="eyebrow">Installer <span class="pill hint" data-i18n="ins.early">early test release</span></p>
+    <p class="eyebrow">Installer <span class="pill hint" data-i18n="ins.early">Early test release</span></p>
     <h1 data-i18n="ins.h1">Install lidar from your browser</h1>
     <ul class="facts-i" aria-label="How it works" data-i18n-aria="ins.how">
       <li><svg class="i" aria-hidden="true"><use href="#i-usb"/></svg><span data-i18n="ins.fact1">Over USB, straight from this page (WebUSB)</span></li>
@@ -74,13 +85,14 @@
     <div><p class="rail-title" data-i18n="ins.railTitle">Echo Plus 2nd gen</p><p class="rail-sub" data-i18n="ins.railSub">Six steps, two flashes</p></div>
   </div>
   <nav class="stepper" aria-label="Steps" data-i18n-aria="ins.steps">
-    <button data-step="1"><span class="n">1</span><span>Browser</span></button>
-    <button data-step="2"><span class="n">2</span><span data-i18n="ins.s2">Before you start</span></button>
-    <button data-step="3"><span class="n">3</span><span>Images</span></button>
-    <button data-step="4"><span class="n">4</span><span>U-Boot</span></button>
-    <button data-step="5"><span class="n">5</span><span>System</span></button>
-    <button data-step="6"><span class="n">6</span><span data-i18n="ins.s6">Done</span></button>
+    <button data-step="1"><span class="n">1</span><span class="lbl">Browser</span><span class="sr st"></span></button>
+    <button data-step="2"><span class="n">2</span><span class="lbl" data-i18n="ins.s2">Before you start</span><span class="sr st"></span></button>
+    <button data-step="3"><span class="n">3</span><span class="lbl">Images</span><span class="sr st"></span></button>
+    <button data-step="4"><span class="n">4</span><span class="lbl">U-Boot</span><span class="sr st"></span></button>
+    <button data-step="5"><span class="n">5</span><span class="lbl">System</span><span class="sr st"></span></button>
+    <button data-step="6"><span class="n">6</span><span class="lbl" data-i18n="ins.s6">Done</span><span class="sr st"></span></button>
   </nav>
+  <p class="step-now" id="step-now" aria-hidden="true"></p>
   <p class="rail-help" data-i18n="ins.railHelp">Stuck, or no WebUSB? The <a href="https://github.com/LeagueRaINi/lidar-mainline/blob/main/docs/install.md#installing" target="_blank" rel="noopener">install guide</a> has the manual way with <code>fastboot</code>.</p>
 </aside>
 
@@ -98,9 +110,9 @@
     <div class="card">
       <ul class="rows">
         <li><div class="stack"><span class="name">WebUSB</span><span class="meta" data-i18n="ins.webusbMeta">Chrome, Edge, Brave or Opera on a desktop. Not in Firefox or Safari.</span></div><span class="pill" id="chk-usb">…</span></li>
-        <li><div class="stack"><span class="name" data-i18n="ins.secure">Secure page</span><span class="meta" data-i18n="ins.secureMeta">WebUSB needs https or localhost.</span></div><span class="pill" id="chk-ctx">…</span></li>
+        <li><div class="stack"><span class="name" data-i18n="ins.secure">Secure connection</span><span class="meta" data-i18n="ins.secureMeta">WebUSB needs https or localhost.</span></div><span class="pill" id="chk-ctx">…</span></li>
       </ul>
-      <p class="msg bad" id="browser-msg" hidden></p>
+      <p class="msg bad" id="browser-msg" role="alert" hidden></p>
     </div>
     <div class="card">
       <details id="win-driver">
@@ -149,15 +161,17 @@
         <li data-i18n="ins.need4">The two images (next step).</li>
       </ul>
       <figure class="echo-pads">
-        <img src="echo-pads.webp" width="1240" height="520" data-i18n-alt="ins.altPads" alt="The underside of the Echo with its label text upright and the window with six gold contacts to the right of it. Top row, left to right: TM45, D+, D−. Bottom row: TM35, GND, and 17 V at the bottom right">
-        <svg viewBox="0 0 100 41.94" aria-hidden="true">
-          <circle class="free" cx="70.8" cy="9.84" r="2.4"/><text x="70.8" y="5.6">TM45</text>
-          <circle class="sig" cx="76.0" cy="9.84" r="2.4"/><text x="76.0" y="5.6">D+</text>
-          <circle class="sig" cx="81.6" cy="9.84" r="2.4"/><text x="81.6" y="5.6">D−</text>
-          <circle class="free" cx="70.8" cy="15.08" r="2.4"/><text x="70.8" y="20.4">TM35</text>
-          <circle class="gnd" cx="76.0" cy="15.08" r="2.4"/><text x="76.0" y="20.4">GND</text>
-          <circle class="hot" cx="81.6" cy="15.08" r="2.4"/><text class="hot" x="81.6" y="20.4">17 V</text>
-        </svg>
+        <div class="pads-view"><div class="pads-in">
+          <img src="echo-pads.webp" width="1240" height="520" data-i18n-alt="ins.altPads" alt="The underside of the Echo with its label text upright and the window with six gold contacts to the right of it. Top row, left to right: TM45, D+, D−. Bottom row: TM35, GND, and 17 V at the bottom right">
+          <svg viewBox="0 0 100 41.94" aria-hidden="true">
+            <circle class="free" cx="70.8" cy="9.84" r="2.4"/><text x="70.8" y="5.6">TM45</text>
+            <circle class="sig" cx="76.0" cy="9.84" r="2.4"/><text x="76.0" y="5.6">D+</text>
+            <circle class="sig" cx="81.6" cy="9.84" r="2.4"/><text x="81.6" y="5.6">D−</text>
+            <circle class="free" cx="70.8" cy="15.08" r="2.4"/><text x="70.8" y="20.4">TM35</text>
+            <circle class="gnd" cx="76.0" cy="15.08" r="2.4"/><text x="76.0" y="20.4">GND</text>
+            <circle class="hot" cx="81.6" cy="15.08" r="2.4"/><text class="hot" x="81.6" y="20.4">17 V</text>
+          </svg>
+        </div></div>
         <figcaption data-i18n="ins.padsCap">The contacts underneath, label text upright.</figcaption>
       </figure>
       <div class="pads-detail">
@@ -190,9 +204,12 @@
       <p class="note" data-i18n="ins.nothingElse">Nothing else is written; the installer refuses any other partition, and Kaeru fastboot stays available for
         recovery. Later versions will also use <code>system_a</code> for updates: they will ask first and offer to save a full Fire OS
         image, without which there is no way back.</p>
-      <p class="callout" data-i18n="ins.slotCallout">Fire OS normally runs from <code>system_a</code>. If yours runs from <code>system_b</code>, stop: this page
-        would erase it. Install by hand with <code>system_a</code> as the <a href="https://github.com/LeagueRaINi/lidar-mainline/blob/main/docs/install.md#installing" target="_blank" rel="noopener">install guide</a> describes.</p>
     </div>
+    <p class="msg bad" id="slot-warn" data-i18n="ins.slotWarn"><b>Stop if your Fire OS runs from <code>system_b</code>:</b> this installer would erase it.
+      Fire OS normally runs from <code>system_a</code>, and fastboot cannot tell the installer which one. To check, watch the serial
+      console on TM58 (1.8 V, 921600 baud) while Fire OS starts: its kernel command line shows <code>androidboot.slot_suffix=_a</code>
+      or <code>_b</code>. With <code>_b</code>, install by hand with <code>system_a</code> as the
+      <a href="https://github.com/LeagueRaINi/lidar-mainline/blob/main/docs/install.md#installing" target="_blank" rel="noopener">install guide</a> describes.</p>
     <div class="card">
       <label class="check"><input type="checkbox" id="pre-ok"><span data-i18n="ins.accept">My Echo is unlocked with Kaeru fastboot and I have my own
         <code>boot_a</code> dump. I accept that <code>system_b</code> is erased and Fire OS will not start until I restore the dump.
@@ -209,38 +226,41 @@
       <p class="lead" data-i18n="ins.imagesLead">Get the two images of the latest release. They stay on this computer.</p>
     </header>
     <div class="card" id="release-card">
-      <div class="ch"><h3 data-i18n="ins.latest">Latest release</h3><span class="pill" id="release-pill" data-i18n="ins.looking">looking</span></div>
+      <div class="ch"><h3 data-i18n="ins.latest">Latest release</h3><span class="pill" id="release-pill" data-i18n="ins.looking">Looking…</span></div>
       <p class="muted" id="release-note" data-i18n="ins.asking">Asking GitHub for the latest release…</p>
       <div class="bar" id="release-get-bar" hidden><button class="pri big" id="release-get" data-i18n="ins.get">Download and use</button>
         <span class="get-sub" data-i18n="ins.getSub">Both images, checked against the release</span></div>
-      <div class="prog" id="release-prog" hidden><progress max="1" value="0"></progress><span></span></div>
+      <div class="prog" id="release-prog" hidden><progress max="1" value="0" aria-label="Download" data-i18n-aria="ins.dlLabel"></progress><span role="status"></span></div>
       <div class="bar" id="release-links" hidden>
-        <a class="btn soft" id="dl-uboot" rel="noopener">lidar-uboot.img</a>
-        <a class="btn soft" id="dl-system" rel="noopener">lidar-test-system.ext4</a>
+        <a class="btn soft" id="dl-uboot" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>lidar-uboot.img</span></a>
+        <a class="btn soft" id="dl-system" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>lidar-test-system.ext4</span></a>
       </div>
       <p class="note" id="release-more"></p>
     </div>
     <div class="card">
-      <h3 data-i18n="ins.pick">Or pick files you have</h3>
+      <h3 id="pick-title" data-i18n="ins.pick">Or pick files you have</h3>
       <ul class="rows">
-        <li><div class="stack"><span class="name">U-Boot: <code>lidar-uboot.img</code></span>
-          <input type="file" id="file-uboot" accept=".img" aria-label="lidar-uboot.img">
-          <span class="meta" id="img-uboot-meta" data-i18n="ins.notChosen">Not chosen</span></div><span class="pill" id="img-uboot-pill" data-i18n="ins.missing">missing</span></li>
-        <li><div class="stack"><span class="name">System: <code>lidar-test-system.ext4</code></span>
-          <input type="file" id="file-system" accept=".ext4,.img" aria-label="lidar-test-system.ext4">
-          <span class="meta" id="img-system-meta" data-i18n="ins.notChosen">Not chosen</span></div><span class="pill" id="img-system-pill" data-i18n="ins.missing">missing</span></li>
+        <li><div class="stack"><span class="name" id="img-uboot-name">U-Boot: <code>lidar-uboot.img</code></span>
+          <div class="pick"><button type="button" data-file="file-uboot" aria-describedby="img-uboot-name" data-i18n="ins.choose">Choose file</button>
+            <span class="meta" id="img-uboot-meta"></span></div>
+          <input type="file" id="file-uboot" accept=".img" hidden></div><span class="pill" id="img-uboot-pill" role="status" data-i18n="ins.missing">Missing</span></li>
+        <li><div class="stack"><span class="name" id="img-system-name">System: <code>lidar-test-system.ext4</code></span>
+          <div class="pick"><button type="button" data-file="file-system" aria-describedby="img-system-name" data-i18n="ins.choose">Choose file</button>
+            <span class="meta" id="img-system-meta"></span></div>
+          <input type="file" id="file-system" accept=".ext4,.img" hidden></div><span class="pill" id="img-system-pill" role="status" data-i18n="ins.missing">Missing</span></li>
       </ul>
       <details>
         <summary data-i18n="ins.own">Images you built yourself</summary>
         <p class="muted" data-i18n="ins.ownText">Your own builds (in <code>out/</code>) show as "not verified". To check them, write a checksum file in
           <code>out/</code> and pick it here:</p>
         <pre class="text">sha256sum lidar-uboot.img lidar-test-system.ext4 &gt; SHA256SUMS</pre>
-        <input type="file" id="file-sums" aria-label="SHA256SUMS">
-        <p class="meta" id="sums-meta"></p>
+        <div class="pick"><button type="button" data-file="file-sums" aria-describedby="sums-name" data-i18n="ins.choose">Choose file</button>
+          <span class="meta" id="sums-meta" role="status"></span></div>
+        <input type="file" id="file-sums" hidden><span class="sr" id="sums-name">SHA256SUMS</span>
       </details>
     </div>
-    <p class="msg bad" id="img-msg" hidden></p>
-    <div class="bar"><button data-go="2" data-i18n="ins.back">Back</button><span class="grow"></span><button class="pri" data-go="4" id="next-3" disabled data-i18n="ins.next">Next</button></div>
+    <p class="msg bad" id="img-msg" role="alert" hidden></p>
+    <div class="bar"><button data-go="2" data-i18n="ins.back">Back</button><span class="grow"></span><span class="bar-note" id="img-count" role="status"></span><button class="pri" data-go="4" id="next-3" disabled data-i18n="ins.next">Next</button></div>
   </section>
 
   <!-- 4: phase 1, Kaeru fastboot -> boot_a -->
@@ -262,13 +282,14 @@
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="49.96" cy="70.45" r="8.5"/></svg>
         <figcaption data-i18n="ins.actionCap">Hold <b>Action</b> (●), then plug in power.</figcaption>
       </figure>
-      <div class="bar"><button class="pri" id="p1-connect" data-i18n="ins.connect">Connect</button><span class="pill" id="p1-pill" data-i18n="ins.notConnected">not connected</span></div>
+      <div class="bar"><button class="pri" id="p1-connect" data-i18n="ins.connect">Connect</button><span class="pill" id="p1-pill" role="status" data-i18n="ins.notConnected">Not connected</span></div>
     </div>
     <div class="card">
       <h3 data-i18n="ins.flash">Flash</h3>
       <p class="muted" id="p1-image"></p>
-      <div class="bar"><button class="pri" id="p1-flash" disabled data-i18n="ins.flashUboot">Flash U-Boot to boot_a</button></div>
-      <div class="prog" id="p1-prog" hidden><progress max="1" value="0"></progress><span></span></div>
+      <div class="bar"><button class="pri" id="p1-flash" disabled aria-describedby="p1-why" data-i18n="ins.flashUboot">Flash U-Boot to boot_a</button></div>
+      <p class="note" id="p1-why" hidden></p>
+      <div class="prog" id="p1-prog" hidden><progress max="1" value="0" aria-label="Flashing U-Boot" data-i18n-aria="ins.p1progLabel"></progress><span role="status"></span></div>
     </div>
     <p class="msg" id="p1-msg" hidden></p>
     <div class="bar"><button data-go="3" data-i18n="ins.back">Back</button><button class="link" id="p1-skip" data-i18n="ins.skipPhase">U-Boot already installed? Skip this phase</button>
@@ -295,14 +316,15 @@
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="70.68" cy="49.57" r="8.5"/></svg>
         <figcaption data-i18n="ins.upCap">Hold <b>Volume Up</b> (+), then plug in power.</figcaption>
       </figure>
-      <div class="bar"><button class="pri" id="p2-connect" data-i18n="ins.connect">Connect</button><span class="pill" id="p2-pill" data-i18n="ins.notConnected">not connected</span></div>
+      <div class="bar"><button class="pri" id="p2-connect" data-i18n="ins.connect">Connect</button><span class="pill" id="p2-pill" role="status" data-i18n="ins.notConnected">Not connected</span></div>
     </div>
     <div class="card">
       <h3 data-i18n="ins.flash">Flash</h3>
       <p class="muted" id="p2-image"></p>
       <p class="bar" id="p2-slot-row" hidden><label for="p2-slot">Slot</label><select id="p2-slot"></select></p>
-      <div class="bar"><button class="pri" id="p2-flash" disabled data-i18n="ins.flashSystem">Flash the system</button></div>
-      <div class="prog" id="p2-prog" hidden><progress max="1" value="0"></progress><span></span></div>
+      <div class="bar"><button class="pri" id="p2-flash" disabled aria-describedby="p2-why" data-i18n="ins.flashSystem">Flash the system</button></div>
+      <p class="note" id="p2-why" hidden></p>
+      <div class="prog" id="p2-prog" hidden><progress max="1" value="0" aria-label="Flashing the system" data-i18n-aria="ins.p2progLabel"></progress><span role="status"></span></div>
     </div>
     <p class="msg" id="p2-msg" hidden></p>
     <div class="bar"><button data-go="4" data-i18n="ins.back">Back</button><span class="grow"></span><button class="pri" data-go="6" id="next-5" disabled data-i18n="ins.next">Next</button></div>
@@ -313,17 +335,37 @@
     <header>
       <p class="eyebrow" data-i18n="ins.step6of6">Step 6 of 6</p>
       <h2 data-i18n="ins.doneTitle">Done</h2>
-      <p class="lead" data-i18n="ins.doneLead">The Echo is booting lidar.</p>
+      <p class="lead" data-i18n="ins.doneLead">The Echo is starting lidar.</p>
     </header>
     <div class="card">
       <h3 data-i18n="ins.openUi">Open the web interface</h3>
-      <ol class="steps">
-        <li data-i18n="ins.ui1">Leave the USB connected: the Echo appears as a USB network adapter (and a serial port).</li>
-        <li data-i18n="ins.ui2">The Echo is <code>169.254.7.2</code>. Give that adapter another link-local address, for example
-          <code>169.254.7.1</code>, netmask <code>255.255.0.0</code>; many systems do this by themselves.</li>
-        <li data-i18n="ins.ui3">Open <a href="http://169.254.7.2/" target="_blank" rel="noopener">http://169.254.7.2/</a> for the setup wizard.</li>
-      </ol>
-      <pre class="text" aria-label="USB network" data-i18n-aria="ins.usbNet" data-i18n="ins.diagram">  PC  169.254.x.y ═══ USB network ═══ 169.254.7.2  Echo      →  http://169.254.7.2/</pre>
+      <p data-i18n="ins.ui1">Leave the USB connected. The Echo takes about 20 seconds to start, then shows up on this computer as a USB network adapter.</p>
+      <div class="bar"><a class="btn pri big" href="http://169.254.7.2/" target="_blank" rel="noopener"><span data-i18n="ins.openUiBtn">Open the web interface</span>
+        <svg class="i" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr" data-i18n="nav.newTab">(opens in a new tab)</span></a>
+        <code>http://169.254.7.2/</code></div>
+      <p class="muted" data-i18n="ins.ui2">It starts with the setup: a login for the web interface, the Fire OS files lidar needs, a copy of Fire OS
+        for you to keep, Wi-Fi, a name and the voice assistant. You can skip any step and do it later.</p>
+      <div class="net-help">
+        <p class="name" data-i18n="ins.netTitle">Not reachable?</p>
+        <p class="muted" data-i18n="ins.netLead">This computer needs its own address next to the Echo's (<code>169.254.7.2</code>). Most systems pick one by
+          themselves; this can take a minute. If not:</p>
+        <details id="net-win">
+          <summary>Windows</summary>
+          <p data-i18n="ins.netWin">Press Win+R, run <code>ncpa.cpl</code>, right-click the new Ethernet adapter, then Properties → Internet Protocol
+            Version 4 (TCP/IPv4) → Use the following IP address: <code>169.254.7.1</code>, subnet mask <code>255.255.0.0</code>, no gateway.</p>
+        </details>
+        <details id="net-mac">
+          <summary>macOS</summary>
+          <p data-i18n="ins.netMac">System Settings → Network → the new adapter → Details → TCP/IP: set Configure IPv4 to Manually, IP address
+            <code>169.254.7.1</code>, subnet mask <code>255.255.0.0</code>.</p>
+        </details>
+        <details id="net-linux">
+          <summary>Linux</summary>
+          <p data-i18n="ins.netLinux">NetworkManager may keep waiting for DHCP on the new wired connection: set its IPv4 method to
+            "Link-Local Only". Without NetworkManager: <code>sudo ip addr add 169.254.7.1/16 dev &lt;interface&gt;</code>; <code>ip link</code>
+            shows its name (often <code>usb0</code> or <code>enx…</code>).</p>
+        </details>
+      </div>
     </div>
     <div class="card">
       <h3 data-i18n="ins.wrong">If something is wrong</h3>

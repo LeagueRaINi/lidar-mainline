@@ -41,6 +41,7 @@
   <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17h0A1.5 1.5 0 0 1 4 15.5z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <!-- one LED of the ring: a 30-degree arc at the top of a 100 x 100 box, rotated into place; the twelve tile the ring -->
   <symbol id="led" viewBox="0 0 100 100" overflow="visible"><path d="M38.22 6.05A45.5 45.5 0 0 1 61.78 6.05"/></symbol>
 </svg>
@@ -64,8 +65,16 @@
       <div class="langsw" role="radiogroup" aria-label="Language" data-i18n-aria="com.language" hidden><button type="button" role="radio" data-lang="en" lang="en">EN</button><button type="button" role="radio" data-lang="de" lang="de">DE</button></div>
       <button id="theme" class="ghost icon-btn" type="button" hidden><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg><span class="sr" id="theme-label">Theme</span></button>
       <a class="btn ghost icon-btn" href="https://github.com/LeagueRaINi/lidar-mainline" title="Source on GitHub" data-i18n-title="nav.source"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><span class="sr" data-i18n="nav.source">Source on GitHub</span></a>
+      <button class="ghost icon-btn menu-btn" type="button" popovertarget="menu" title="Menu" data-i18n-title="nav.menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg><span class="sr" data-i18n="nav.menu">Menu</span></button>
       <a class="btn pri top-cta" href="install.html" data-i18n="nav.install">Install</a>
     </div>
+    <nav class="menu" id="menu" popover aria-label="Sections" data-i18n-aria="nav.sections">
+      <a href="#features" data-i18n="nav.features">Features</a>
+      <a href="#interface" data-i18n="nav.interface">Interface</a>
+      <a href="#voice" data-i18n="nav.voice">Voice</a>
+      <a href="#install" data-i18n="nav.install">Install</a>
+      <a href="#faq" data-i18n="nav.faq">FAQ</a>
+    </nav>
   </div>
 </header>
 
@@ -74,15 +83,16 @@
   <section class="hero backdrop" aria-labelledby="hero-title">
     <div class="wrap hero-in">
       <div class="hero-copy">
-        <p class="tag"><span class="dot" aria-hidden="true"></span><span data-i18n="lp.tag">Early test release v0.0.1</span></p>
+        <p class="tag"><span class="dot" aria-hidden="true"></span><span data-i18n="lp.tag">Early test release</span></p>
         <h1 id="hero-title" data-i18n="lp.h1">Your Echo Plus, <span class="grad">running open firmware.</span></h1>
         <p class="pitch" data-i18n="lp.pitch">lidar-mainline replaces Fire OS on the Amazon Echo Plus (2nd generation) with mainline Linux and U-Boot.
-          A Bluetooth speaker with its own tuning, a light ring that follows the music, an experimental voice assistant that
+          A Bluetooth speaker with its own tone controls, a light ring that follows the music, an experimental voice assistant that
           listens and answers on the device, and a web interface served by the speaker itself.</p>
         <div class="cta">
           <a class="btn pri big" href="install.html"><span data-i18n="lp.ctaInstall">Install in your browser</span> <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           <a class="btn big soft" href="https://github.com/LeagueRaINi/lidar-mainline"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg> <span data-i18n="lp.ctaSource">Source on GitHub</span></a>
         </div>
+        <p class="needs" data-i18n="lp.heroNeeds">Needs an Echo Plus (2nd gen) that is already unlocked, and USB on its test pads underneath. <a href="#install">What you need</a></p>
         <ul class="facts" aria-label="At a glance" data-i18n-aria="lp.glance">
           <li data-i18n="lp.fact1"><b>Mainline</b> Linux and U-Boot</li>
           <li data-i18n="lp.fact2"><b>Voice</b> on the device</li>
@@ -146,38 +156,38 @@
         <p class="sub" data-i18n="lp.featSub">Everything runs on the Echo: no account, no app, no cloud service in between.</p>
       </header>
       <div class="grid">
-        <article class="feat">
+        <article class="feat card">
           <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg></span>
           <h3 data-i18n="lp.speaker">Speaker</h3>
-          <p data-i18n="lp.speakerText">Plays as a Bluetooth speaker (AAC and SBC); pair by holding the action button, with chimes. Its own tuning, bass, mids,
-            treble and a loudness boost, sits on top of the stock tuning. Volume and mute buttons work as before.</p>
+          <p data-i18n="lp.speakerText">Plays as a Bluetooth speaker (AAC and SBC); pair by holding the action button, with chimes. Its own tone controls, bass, mids,
+            treble and a loudness boost, sit on top of the stock tuning. Volume and mute buttons work as before.</p>
         </article>
-        <article class="feat">
+        <article class="feat card">
           <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-ring"/></svg></span>
           <h3 data-i18n="lp.ring">Light ring</h3>
-          <p data-i18n="lp.ringText">A volume arc, red for mute, and a sound display that moves with the music, as a level or a 7-band spectrum.
+          <p data-i18n="lp.ringText">A volume arc, red when the microphones are muted, and a sound display that moves with the music, as a level or a 7-band spectrum.
             The ambient light sensor dims the ring with the room.</p>
         </article>
-        <article class="feat">
+        <article class="feat card">
           <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></span>
-          <h3><span data-i18n="lp.voice">Voice</span> <span class="pill hint" data-i18n="lp.experimental">experimental</span></h3>
+          <h3><span data-i18n="lp.voice">Voice</span> <span class="pill hint" data-i18n="lp.experimental">Experimental</span></h3>
           <p data-i18n="lp.voiceText">"Hey Jarvis" wake word, seven microphones with echo cancellation and beamforming, speech recognition on
             the Echo, spoken answers with local Piper voices, and an assistant for timers, alarms, volume and music. Claude answers
             the rest, with your own API key.</p>
         </article>
-        <article class="feat">
+        <article class="feat card">
           <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-window"/></svg></span>
           <h3 data-i18n="lp.webui">Web interface</h3>
           <p data-i18n="lp.webuiText">Served by the Echo itself: overview, music library, sound, voice, light ring, Wi-Fi, Bluetooth and security.
             Light and dark theme, in English and German, made for phones too, with an optional PIN or password.</p>
         </article>
-        <article class="feat">
+        <article class="feat card">
           <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span>
           <h3 data-i18n="lp.privacy">Privacy</h3>
           <p data-i18n="lp.privacyText">The hardware mute still cuts the microphones. No audio leaves the Echo: wake word and recognition run on it. With
             a Claude key, only the text of questions the assistant cannot answer itself goes out.</p>
         </article>
-        <article class="feat">
+        <article class="feat card">
           <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg></span>
           <h3 data-i18n="lp.open">Open source</h3>
           <p data-i18n="lp.openText">Mainline Linux, U-Boot and the tools on top, mostly GPL-2.0 (see <a href="https://github.com/LeagueRaINi/lidar-mainline/blob/main/LICENSING.md">Licensing</a>). Build the images yourself; self-built images can also
@@ -218,18 +228,18 @@
         <div class="frame">
           <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span class="url">http://169.254.7.2/</span></div>
           <div class="view">
-            <a class="shot p-overview" href="shots/overview.webp"><img src="shots/overview.webp" width="1600" height="1000" data-i18n-alt="lp.altOverview" alt="Overview page: volume, now playing, status tiles for microphones, speaker tuning, Wi-Fi and Bluetooth, CPU, memory and temperatures"></a>
-            <a class="shot p-voice" href="shots/voice.webp"><img src="shots/voice.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altVoice" alt="Voice page: assistant and microphone switches, wake word, sensitivity, language and a live view of the direction the microphones listen in"></a>
-            <a class="shot p-sound" href="shots/sound.webp"><img src="shots/sound.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altSound" alt="Sound page: volume, volume limit, tone controls for bass, mids and treble, loudness boost and speaker tuning status"></a>
-            <a class="shot p-ring" href="shots/ring.webp"><img src="shots/ring.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altRing" alt="Light ring page: sound display style, dimming in the dark, brightness and volume arc settings"></a>
-            <a class="shot p-music" href="shots/music.webp"><img src="shots/music.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altMusic" alt="Music page: a player and a library where audio files are dropped onto the page"></a>
-            <a class="shot p-bluetooth" href="shots/bluetooth.webp"><img src="shots/bluetooth.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altBluetooth" alt="Bluetooth page: radio status, paired phones, pairing mode, speaker name, pairing time and sounds"></a>
-            <a class="shot p-wifi" href="shots/wifi.webp"><img src="shots/wifi.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altWifi" alt="Wi-Fi page: the connected network with signal and band, scan, and country setting"></a>
-            <a class="shot p-security" href="shots/security.webp"><img src="shots/security.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altSecurity" alt="Security page: optional PIN or password login and where the web interface can be reached from"></a>
+            <a class="shot p-overview" href="shots/overview.webp"><img src="shots/overview.webp" data-shot="overview.webp" width="1600" height="1000" data-i18n-alt="lp.altOverview" alt="Overview page: volume, now playing, and tiles for microphones, voice assistant, next timer or alarm, Wi-Fi, Bluetooth and speaker tuning"></a>
+            <a class="shot p-voice" href="shots/voice.webp"><img src="shots/voice.webp" data-shot="voice.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altVoice" alt="Voice page: assistant and microphone switches, wake word, sensitivity, language and a live view of the direction the microphones listen in"></a>
+            <a class="shot p-sound" href="shots/sound.webp"><img src="shots/sound.webp" data-shot="sound.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altSound" alt="Sound page: volume, maximum volume, tone controls for bass, mids and treble, loudness boost and speaker tuning status"></a>
+            <a class="shot p-ring" href="shots/ring.webp"><img src="shots/ring.webp" data-shot="ring.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altRing" alt="Light ring page: sound display style, dimming in the dark, brightness and volume arc settings"></a>
+            <a class="shot p-music" href="shots/music.webp"><img src="shots/music.webp" data-shot="music.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altMusic" alt="Music page: a player and a library where audio files are dropped onto the page"></a>
+            <a class="shot p-bluetooth" href="shots/bluetooth.webp"><img src="shots/bluetooth.webp" data-shot="bluetooth.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altBluetooth" alt="Bluetooth page: radio status, paired phones, pairing mode, speaker name, pairing time and sounds"></a>
+            <a class="shot p-wifi" href="shots/wifi.webp"><img src="shots/wifi.webp" data-shot="wifi.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altWifi" alt="Wi-Fi page: the connected network with signal and band, scan, and country setting"></a>
+            <a class="shot p-security" href="shots/security.webp"><img src="shots/security.webp" data-shot="security.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="lp.altSecurity" alt="Security page: optional PIN or password login and where the web interface can be reached from"></a>
           </div>
         </div>
         <div class="caps">
-          <p class="p-overview" data-i18n="lp.capOverview">The speaker at a glance: volume, what is playing, microphones, tuning, connections and the hardware.</p>
+          <p class="p-overview" data-i18n="lp.capOverview">The speaker at a glance: volume, what is playing, microphones, assistant, next timer and connections.</p>
           <p class="p-voice" data-i18n="lp.capVoice">Wake word, sensitivity and language, with a live view of the beamformer: the bar that lights up is where the Echo listens.</p>
           <p class="p-sound" data-i18n="lp.capSound">Equalizer for bass, mids and treble and a loudness boost, on top of the stock speaker tuning.</p>
           <p class="p-ring" data-i18n="lp.capRing">What the ring shows: volume arc, mute, a level or 7-band spectrum to the music, and how it dims in the dark.</p>
@@ -247,11 +257,11 @@
           <ul class="ticks">
             <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="lp.tick1">No app, just the browser</span></li>
             <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="lp.tick2">Optional login with a PIN or password</span></li>
-            <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="lp.tick3">Setup wizard on first start</span></li>
+            <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="lp.tick3">Setup on first start</span></li>
           </ul>
         </div>
-        <figure class="phone"><img src="shots/overview-phone.webp" width="600" height="1298" loading="lazy" data-i18n-alt="lp.altPhoneOverview" alt="Overview page on a phone"></figure>
-        <figure class="phone tilt"><img src="shots/voice-phone.webp" width="600" height="1298" loading="lazy" data-i18n-alt="lp.altPhoneVoice" alt="Voice page on a phone"></figure>
+        <figure class="phone"><img src="shots/overview-phone.webp" data-shot="overview-phone.webp" width="600" height="1298" loading="lazy" data-i18n-alt="lp.altPhoneOverview" alt="Overview page on a phone"></figure>
+        <figure class="phone tilt"><img src="shots/voice-phone.webp" data-shot="voice-phone.webp" width="600" height="1298" loading="lazy" data-i18n-alt="lp.altPhoneVoice" alt="Voice page on a phone"></figure>
       </div>
     </div>
   </section>
@@ -260,27 +270,27 @@
   <section class="band" id="voice" aria-labelledby="voice-title">
     <div class="wrap">
       <header class="head">
-        <p class="eyebrow"><span data-i18n="lp.voiceEyebrow">Voice</span> <span class="pill hint" data-i18n="lp.experimental">experimental</span></p>
+        <p class="eyebrow"><span data-i18n="lp.voiceEyebrow">Voice</span> <span class="pill hint" data-i18n="lp.experimental">Experimental</span></p>
         <h2 id="voice-title" data-i18n="lp.voiceTitle">From wake word to answer, on the Echo</h2>
         <p class="sub" data-i18n="lp.voiceSub">The voice path runs on the speaker. Only questions the assistant cannot handle can go out, and only if you set it up.</p>
       </header>
       <ol class="flow">
-        <li>
+        <li class="card">
           <span class="num">1</span>
           <h3 data-i18n="lp.flow1">Wake word</h3>
           <p data-i18n="lp.flow1Text">"Hey Jarvis" is detected on the device, with an adjustable sensitivity.</p>
         </li>
-        <li>
+        <li class="card">
           <span class="num">2</span>
           <h3 data-i18n="lp.flow2">Direction</h3>
           <p data-i18n="lp.flow2Text">Seven microphones with echo cancellation and beamforming. The ring lights up toward whoever speaks.</p>
         </li>
-        <li>
+        <li class="card">
           <span class="num">3</span>
           <h3 data-i18n="lp.flow3">Recognition</h3>
           <p data-i18n="lp.flow3Text">Speech is turned into text on the Echo, in English or German. The model is downloaded onto the Echo once.</p>
         </li>
-        <li>
+        <li class="card">
           <span class="num">4</span>
           <h3 data-i18n="lp.flow4">Assistant</h3>
           <p data-i18n="lp.flow4Text">Timers, alarms, volume, music control, time and date, built in, answered out loud by a local voice. Anything else can go to Claude with your own API key, if you add one.</p>
@@ -288,7 +298,7 @@
       </ol>
       <div class="voice-more">
         <figure class="beam">
-          <img src="shots/beam.webp" width="800" height="1016" loading="lazy" data-i18n-alt="lp.altBeam" alt="The Listening card of the web interface: twelve tiles around the Echo, the ones towards the Action button filled by a voice and the light ring lit there, wake word heard 13 times">
+          <img src="shots/beam.webp" data-shot="beam.webp" width="800" height="1016" loading="lazy" data-i18n-alt="lp.altBeam" alt="The Listening card of the web interface: twelve tiles around the Echo, the ones towards the Action button filled by a voice and the light ring lit there, wake word heard 13 times">
           <figcaption data-i18n="lp.beamCap">The beamformer, live in the web interface.</figcaption>
         </figure>
         <div class="card priv">
@@ -319,23 +329,23 @@
       </header>
       <div class="install">
         <ol class="steps-lp">
-          <li>
+          <li class="card">
             <span class="num">1</span>
             <div><h3 data-i18n="lp.step1">Unlock and back up</h3>
               <p data-i18n="lp.step1Text">The Echo must already be unlocked (Kaeru fastboot), and you need your own <code>boot_a</code> backup. This site has no unlock or exploit code;
                 the <a href="https://github.com/LeagueRaINi/lidar-mainline/blob/main/docs/install.md#prerequisites">install guide</a> lists the prerequisites.</p></div>
           </li>
-          <li>
+          <li class="card">
             <span class="num">2</span>
             <div><h3 data-i18n="lp.step2">Connect USB</h3>
               <p data-i18n="lp.step2Text">A pogo-pin USB connection to the test pads underneath. The installer shows the pads with photos.</p></div>
           </li>
-          <li>
+          <li class="card">
             <span class="num">3</span>
             <div><h3 data-i18n="lp.step3">Open the installer</h3>
               <p data-i18n="lp.step3Text">In Chrome, Edge, Brave or Opera on a desktop. One click downloads the latest release and checks it.</p></div>
           </li>
-          <li>
+          <li class="card">
             <span class="num">4</span>
             <div><h3 data-i18n="lp.step4">Flash and start</h3>
               <p data-i18n="lp.step4Text">U-Boot first, then the system. The Echo boots lidar, and its web interface runs the setup.</p></div>
@@ -366,7 +376,7 @@
       <div class="faq">
         <details open>
           <summary><span data-i18n="lp.q1">How finished is it?</span><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-          <p data-i18n="lp.a1">These are early test releases (v0.0.1), and things change between them. Voice is experimental, and the installer is new:
+          <p data-i18n="lp.a1">These are early test releases, and things change between them. Voice is experimental, and the installer is new:
             read the <a href="https://github.com/LeagueRaINi/lidar-mainline/blob/main/docs/status.md">status page</a> before you start.</p>
         </details>
         <details>
@@ -438,6 +448,7 @@
   function apply() {
     document.documentElement.dataset.theme = theme === 'auto' ? (light.matches ? 'light' : 'dark') : theme;
     l.textContent = b.title = window.i18n ? i18n.t('theme', [i18n.t('theme.' + theme)]) : 'Theme: ' + theme;
+    applyShots();
   }
   b.addEventListener('click', function () {
     theme = themes[(themes.indexOf(theme) + 1) % themes.length];
@@ -449,6 +460,41 @@
   b.hidden = false;
   apply();
 })();
+
+/* The phone menu closes once one of its links is followed. */
+document.getElementById('menu').addEventListener('click', function (e) {
+  if (e.target.closest('a')) e.currentTarget.hidePopover();
+});
+
+/* The web interface's screenshots in the page's language and theme. shots/ holds the English dark set;
+   shots/light/, shots/de/ and shots/de/light/ the others, each file used as soon as its name is listed in
+   SETS. A missing one falls back to the same theme in English, then to the same language in dark, then to
+   shots/. The frame around a screenshot follows the theme of the one shown. */
+function applyShots() {
+  var ALL = ['overview.webp', 'voice.webp', 'sound.webp', 'ring.webp', 'music.webp', 'bluetooth.webp', 'wifi.webp',
+    'security.webp', 'overview-phone.webp', 'voice-phone.webp', 'beam.webp'];
+  var SETS = { 'light': ALL, 'de': ALL, 'de/light': ALL };   // file names present in shots/<set>/
+  var de = window.i18n && i18n.lang === 'de', lightTheme = document.documentElement.dataset.theme === 'light';
+  var order = [de && lightTheme && 'de/light', lightTheme && 'light', de && 'de'].filter(Boolean);
+  var imgs = document.querySelectorAll('img[data-shot]'), framed = 0, framedLight = 0;
+  for (var i = 0; i < imgs.length; i++) {
+    var img = imgs[i], name = img.getAttribute('data-shot'), set = '';
+    for (var j = 0; j < order.length && !set; j++) if (SETS[order[j]].indexOf(name) >= 0) set = order[j];
+    var src = 'shots/' + (set ? set + '/' : '') + name, isLight = /light$/.test(set);
+    // a listed file that does not load: the English dark one after all
+    img.onerror = set ? function () {
+      this.onerror = null;
+      this.src = 'shots/' + this.getAttribute('data-shot');
+      this.classList.remove('light');
+      if (this.parentNode.tagName === 'A') this.parentNode.href = this.src;
+    } : null;
+    if (img.getAttribute('src') !== src) img.src = src;
+    if (img.parentNode.tagName === 'A') img.parentNode.href = src;
+    img.classList.toggle('light', isLight);
+    if (img.closest('.frame')) { framed++; if (isLight) framedLight++; }
+  }
+  document.querySelector('.frame').classList.toggle('light', framed > 0 && framedLight === framed);
+}
 </script>
 </body>
 </html>

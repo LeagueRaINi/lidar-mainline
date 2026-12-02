@@ -45,7 +45,7 @@ const IMAGES = {
 
 const $ = (id) => document.getElementById(id);
 const { t, fix } = window.i18n;     // i18n.js, loaded before this module
-const mib = (n) => fix(n / 1048576, n < 10485760 ? 2 : 0) + " MiB";
+const mb = (n) => fix(n / 1048576, n < 104857600 ? 1 : 0) + " MB";     // MB of 1024 × 1024 bytes, as the web interface and GitHub
 
 // What the page writes itself depends on the language: such a text is given
 // as a function (L(key, args...) for a plain one) and kept by element, so a
@@ -68,11 +68,13 @@ function setPill(id, text, cls) {
   });
 }
 
+// A message: an error is an alert, anything else a status, so screen readers announce it
 function setMsg(id, cls, text) {
   render(id, () => {
     const m = $(id);
     m.hidden = !text;
     m.className = "msg " + cls;
+    m.setAttribute("role", cls === "bad" ? "alert" : "status");
     m.textContent = val(text) || "";
   });
 }
@@ -108,18 +110,41 @@ const STEPS = 6;
 let step = 1;
 let reached = 1;
 let busy = false;       // a flash is running: no navigation, warn on leaving
+const phase = { p1: "", p2: "" };      // per phase: "done" once it flashed, "skipped" (U-Boot only), else ""
+
+// What a step's own condition says: "done", "skipped" or "" (not yet; the last step has none)
+function stepState(i) {
+  if (i === 1) return "usb" in navigator && window.isSecureContext ? "done" : "";
+  if (i === 2) return $("pre-ok").checked ? "done" : "";
+  if (i === 3) return Object.keys(IMAGES).every((key) => images[key]) ? "done" : "";
+  if (i === 4) return phase.p1;
+  if (i === 5) return phase.p2;
+  return "";
+}
+
+// The stepper: a check only for a step whose condition holds, a neutral mark for a skipped one; the state
+// is also in each button's name, and on phones the current step's name shows below the numbers
+function renderSteps() {
+  for (const b of document.querySelectorAll(".stepper button")) {
+    const i = Number(b.dataset.step);
+    const state = stepState(i);
+    b.disabled = i > reached;
+    b.classList.toggle("done", i !== step && state === "done");
+    b.classList.toggle("skipped", i !== step && state === "skipped");
+    b.querySelector(".st").textContent = state ? t("ins.st." + state) : "";
+    if (i === step) {
+      b.setAttribute("aria-current", "step");
+      $("step-now").textContent = b.querySelector(".lbl").textContent;
+    } else b.removeAttribute("aria-current");
+  }
+}
 
 function showStep(n) {
   if (busy) return;
   step = n;
   reached = Math.max(reached, n);
   for (let i = 1; i <= STEPS; i++) $("step-" + i).hidden = i !== n;
-  for (const b of document.querySelectorAll("nav button")) {
-    const i = Number(b.dataset.step);
-    b.disabled = i > reached;
-    b.classList.toggle("done", i < reached);
-    if (i === n) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
-  }
+  renderSteps();
   describeImages();
   updateFlashButtons();
   setArc((n - 1) / (STEPS - 1));
@@ -138,20 +163,35 @@ function setLinks() {
 }
 
 function initSteps() {
-  for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => showStep(Number(b.dataset.step)));
+  for (const b of document.querySelectorAll(".stepper button")) b.addEventListener("click", () => showStep(Number(b.dataset.step)));
   for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("click", () => showStep(Number(b.dataset.go)));
   setLinks();
+  labelPads();
   addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });
-  $("pre-ok").addEventListener("change", (e) => { $("next-2").disabled = !e.target.checked; });
+  $("pre-ok").addEventListener("change", (e) => {
+    $("next-2").disabled = !e.target.checked;
+    renderSteps();
+  });
+  // the phone menu: its links open new tabs, so it closes behind them
+  $("menu").addEventListener("click", (e) => { if (e.target.closest("a")) $("menu").hidePopover(); });
+}
+
+// On phones the contact table shows one block per contact: each value carries its column's name
+function labelPads() {
+  const heads = Array.from(document.querySelectorAll("table.pads th"), (th) => th.textContent);
+  for (const row of document.querySelectorAll("table.pads tbody tr"))
+    row.querySelectorAll("td").forEach((td, i) => { td.dataset.label = heads[i]; });
 }
 
 // A change of language: i18n.js has written the markup again (links in it lose
 // their href, the slot name its value); everything the page wrote follows.
 function relang() {
   setLinks();
+  labelPads();
   if ($("p2-slot").value) $("p2-part").textContent = systemPartition();
   for (const write of live.values()) write();
   describeImages();
+  renderSteps();
 }
 
 /* ---------- theme (as in the web interface) ---------- */
@@ -212,7 +252,11 @@ function parseSums(text) {
 function showImage(key, pill, cls, meta) {
   setPill("img-" + key + "-pill", pill, cls);
   render("img-" + key + "-meta", () => { $("img-" + key + "-meta").textContent = val(meta); });
-  $("next-3").disabled = !(images.uboot || images.system);
+  // Next takes one image (the other phase may be done already); the count says when one is missing
+  const have = Object.keys(IMAGES).filter((k) => images[k]).length, all = Object.keys(IMAGES).length;
+  $("next-3").disabled = !have;
+  render("img-count", () => { $("img-count").textContent = have < all ? t("ins.imgCount", [have, all]) : ""; });
+  renderSteps();
 }
 
 // Checks one image (format, then checksum) and stores it, or says why not.
@@ -223,14 +267,14 @@ async function takeImage(key, blob, name, strict = false) {
   const spec = IMAGES[key];
   const seq = pickSeq[key] = (pickSeq[key] || 0) + 1;
   delete images[key];
-  if (!blob) return showImage(key, L("ins.missing"), "", L("ins.notChosen"));
-  showImage(key, L("ins.checking"), "", () => name + ", " + mib(blob.size));
+  if (!blob) return showImage(key, L("ins.missing"), "", "");
+  showImage(key, L("ins.checking"), "", () => name + ", " + mb(blob.size));
   const ok = await spec.check(blob);
   if (seq !== pickSeq[key]) return;
   if (!ok) return showImage(key, L("ins.wrongFile"), "warn", () => t("ins.wrongFileMeta", [name, t(spec.what), spec.file]));
   const hash = await sha256(blob);
   if (seq !== pickSeq[key]) return;
-  const head = () => name + ", " + mib(blob.size), tail = ". SHA-256 " + hash;
+  const head = () => name + ", " + mb(blob.size), tail = ". SHA-256 " + hash;
   const keep = (verifiedBy) => { images[key] = { blob, name, sha256: hash, verifiedBy, strict }; };
   const mine = userSums && userSums.sums.get(spec.file);
   if (mine && mine !== hash)
@@ -286,7 +330,7 @@ async function getRelease() {
     for (const key of Object.keys(IMAGES)) {
       const file = IMAGES[key].file;
       const blob = await fetchHosted(hosted.files[file].gz, (f, got, total) =>
-        setProgress("release-prog", f, () => total ? t("ins.progressOf", [file, mib(got), mib(total)]) : t("ins.progress", [file, mib(got)])));
+        setProgress("release-prog", f, () => total ? t("ins.progressOf", [file, mb(got), mb(total)]) : t("ins.progress", [file, mb(got)])));
       await takeImage(key, blob, file, true);
     }
   } catch (e) {
@@ -332,7 +376,10 @@ async function loadRelease() {
         break;
       }
       $("dl-" + key).href = asset.browser_download_url;
-      render("dl-" + key, () => { $("dl-" + key).textContent = t("ins.dlAsset", [asset.name, mib(asset.size)]); });
+      render("dl-" + key, () => {
+        $("dl-" + key).querySelector("span").textContent = asset.name + " · " + mb(asset.size);
+        $("dl-" + key).setAttribute("aria-label", t("ins.dlAsset", [asset.name, mb(asset.size)]));
+      });
       const m = /^sha256:([0-9a-f]{64})$/.exec(asset.digest || "");
       if (m) sums.set(asset.name, m[1]);
     }
@@ -355,6 +402,7 @@ async function loadRelease() {
     render("release-note", () => {
       $("release-note").textContent = t("ins.noRelease", [val(why)]);
       $("release-more").replaceChildren(all());
+      $("pick-title").textContent = t("ins.pickFiles");
     });
     return;
   }
@@ -369,12 +417,16 @@ async function loadRelease() {
     $("release-note").textContent = hosted ? "" : t(sums.size ? "ins.pickBelow" : "ins.noSums");
     $("release-more").replaceChildren(published ? t("ins.published", [published.toLocaleDateString(i18n.locale())]) : "",
       t("ins.older"), all(), ".");
+    // without the one-click download, the files below are the ones just downloaded
+    $("pick-title").textContent = t(hosted ? "ins.pick" : "ins.pickDl");
   });
   recheckImages();
 }
 
 function initImages() {
+  for (const b of document.querySelectorAll("[data-file]")) b.addEventListener("click", () => $(b.dataset.file).click());
   for (const key of Object.keys(IMAGES)) {
+    takeImage(key, null);
     $("file-" + key).addEventListener("change", (e) => {
       const f = e.target.files[0];
       takeImage(key, f, f && f.name);
@@ -398,7 +450,7 @@ function initImages() {
 function describeImage(key, id, partition) {
   const img = images[key];
   $(id).textContent = img
-    ? t("ins.describe", [img.name, mib(img.blob.size), img.verifiedBy ? t("ins.matches", [val(img.verifiedBy)]) : t("ins.notVerifiedLong"), partition])
+    ? t("ins.describe", [img.name, mb(img.blob.size), img.verifiedBy ? t("ins.matches", [val(img.verifiedBy)]) : t("ins.notVerifiedLong"), partition])
     : t("ins.noImage", [IMAGES[key].file]);
 }
 
@@ -513,7 +565,7 @@ function confirmFlash(partition, img, warning) {
   $("confirm-title").textContent = t("ins.confirmTitle", [partition]);
   const kv = $("confirm-kv");
   kv.textContent = "";
-  for (const [k, v] of [[t("ins.kvPartition"), partition], [t("ins.kvImage"), img.name], [t("ins.kvSize"), mib(img.blob.size)],
+  for (const [k, v] of [[t("ins.kvPartition"), partition], [t("ins.kvImage"), img.name], [t("ins.kvSize"), mb(img.blob.size)],
     ["SHA-256", img.sha256], [t("ins.kvChecksum"), img.verifiedBy ? t("ins.matches", [val(img.verifiedBy)]) : t("ins.notVerified")]]) {
     kv.append(Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v }));
   }
@@ -552,7 +604,7 @@ const PHASES = {
       const part = systemPartition();
       const size = await getHexVar("partition-size:" + part);
       if (size === null) return L("ins.noPart", part);
-      if (img && img.blob.size > size) return () => t("ins.tooBig", [mib(img.blob.size), part, mib(size)]);
+      if (img && img.blob.size > size) return () => t("ins.tooBig", [mb(img.blob.size), part, mb(size)]);
       return null;
     },
     async run(img, progress) {
@@ -572,6 +624,12 @@ function updateFlashButtons() {
     $(id + "-flash").disabled = busy || mode !== ph.want || !images[ph.image];
     $(id + "-connect").disabled = busy;
     if (busy && mode === ph.want) setPill(id + "-pill", L("ins.flashing"), "on");
+    // why Flash is greyed out, under it: the missing image is said above it, a problem by the message below
+    const why = !busy && images[ph.image] && mode !== ph.want && $(id + "-msg").hidden;
+    render(id + "-why", () => {
+      $(id + "-why").hidden = !why;
+      $(id + "-why").textContent = why ? t("ins.connectFirst", [t(ph.found)]) : "";
+    });
   }
   $("p2-slot").disabled = busy;
 }
@@ -627,18 +685,21 @@ async function runPhase(id) {
     ok = true;
   } catch (e) {
     mode = null;
+    phase[id] = "";         // what the partition holds now is unknown
     setPill(id + "-pill", L("ins.notConnected"), "warn");
     const why = explain(e);
     setMsg(id + "-msg", "bad", () => t("ins.failed", [why(), t(ph.recover)]));
   }
   busy = false;
   if (ok) {
+    phase[id] = "done";
     setMsg(id + "-msg", "ok", L(ph.done));
     setProgress(id + "-prog", 1, L("ins.doneProg"));
     $(ph.next).disabled = false;
     setPill(id + "-pill", L("ins.done"), "on");
   }
   updateFlashButtons();
+  renderSteps();
   if (ok && id === "p2") showStep(6);
   else setArc((step - 1) / (STEPS - 1));
 }
@@ -656,7 +717,11 @@ function initPhases() {
     $(id + "-connect").addEventListener("click", () => connect(id));
     $(id + "-flash").addEventListener("click", () => runPhase(id));
   }
-  $("p1-skip").addEventListener("click", () => showStep(5));
+  // skipped, unless this session flashed it: the stepper shows it as such, not as done
+  $("p1-skip").addEventListener("click", () => {
+    if (phase.p1 !== "done") phase.p1 = "skipped";
+    showStep(5);
+  });
   navigator.usb.addEventListener("disconnect", () => {
     if (busy || !mode) return;      // a failing transfer reports it itself
     for (const [id, ph] of Object.entries(PHASES)) if (ph.want === mode) setPill(id + "-pill", L("ins.disconnected"));

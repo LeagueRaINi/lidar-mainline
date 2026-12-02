@@ -13,10 +13,10 @@
 #
 # Everything that changes the device or reads more than its status (radios,
 # services, settings, logs, files, the Fire OS image, updates, the data
-# partition and its backup, reboot) is "admin" and only answered for clients
-# on the USB network, even with "webui listen any". Secrets (Wi-Fi
-# passphrase, API key) go in only: no request returns them, but for the
-# owner's backup of settings and data (data_export).
+# partition and its backup, the speech models, reboot) is "admin" and only
+# answered for clients on the USB network, even with "webui listen any".
+# Secrets (Wi-Fi passphrase, API key) go in only: no request returns them,
+# but for the owner's backup of settings and data (data_export).
 #
 # The owner may set a login (see "login" below): one PIN or password, asked
 # of the clients that are not on the USB network ("webui auth wifi") or of
@@ -142,6 +142,14 @@ stats() {
 		END { printf " \"mem\": {\"total_kb\": %d, \"available_kb\": %d},\n", t, a }' /proc/meminfo
 	# the voice of the assistant: busy preparing its phrases after an install
 	jfile /run/lidar-tts.json; printf ' "tts": %s,\n' "$j"
+	# a speech model being installed (lidar-models): its state and percentage
+	# while it runs, for the page's banner; no fork
+	mdl=null
+	if [ -r $MODELS_PROGRESS ] && IFS='	' read -r ms mp _ < $MODELS_PROGRESS; then
+		case $mp in '' | *[!0-9]*) mp=0 ;; esac
+		case $ms in download | unpack | verify) mdl="{\"state\": \"$ms\", \"percent\": $mp}" ;; esac
+	fi
+	printf ' "models": %s,\n' "$mdl"
 	# board temperature sensors: "<chip> <bus-addr> <millidegrees>" per line
 	t=
 	for h in /sys/class/hwmon/hwmon*; do
@@ -528,6 +536,72 @@ assistant_say() {
 		n=$((n + 1))
 	done
 	printf '{"answered": %s, "assistant": %s}\n' $a "$j"
+}
+
+# ---------- speech models ----------
+
+# lidar-models install writes its progress here, one line, tab-separated:
+# <state> <percent> <language> <voice> <message>
+MODELS_PROGRESS=/run/lidar-models.progress
+
+# The progress line -> $j (JSON, or null without one) and $ms, its state
+models_progress() {
+	j=null ms=
+	[ -r $MODELS_PROGRESS ] && IFS='	' read -r ms mp ml mv mm < $MODELS_PROGRESS || return 0
+	case $ms in download | unpack | verify | done | error) ;; *) ms=; return 0 ;; esac
+	case $mp in '' | *[!0-9]*) mp=0 ;; esac
+	j="{\"state\": \"$ms\", \"percent\": $mp, \"lang\": \"$(esc "$ml")\", \"voice\": \"$(esc "$mv")\", \"message\": \"$(esc "$mm")\"}"
+}
+
+# What lidar-models status says (the language installed, its size, free
+# space, whether an install runs, what can be installed with the MB to
+# download and installed) and the progress of the last install
+models_status() {
+	models_progress
+	lidar-models status 2>/dev/null | jesc | awk -F= '
+		function n(k) { return (k in v && v[k] ~ /^[0-9]+$/) ? v[k] : "null" }
+		{ k = $1; x = substr($0, length(k) + 2) }
+		k == "available" {
+			if (split(x, a, " ") == 4)
+				av = av (av == "" ? "" : ", ") sprintf("{\"lang\": \"%s\", \"voice\": \"%s\", \"download_mb\": %d, \"size_mb\": %d}", a[1], a[2], a[3], a[4])
+			next
+		}
+		{ v[k] = x }
+		END {
+			i = "null"
+			if (split(v["installed"], a, " ") == 2)
+				i = sprintf("{\"lang\": \"%s\", \"voice\": \"%s\"}", a[1], a[2])
+			printf "{\"installed\": %s, \"size_mb\": %s, \"free_mb\": %s, \"busy\": %s, \"available\": [%s],", \
+				i, n("size_mb"), n("free_mb"), v["busy"] == "1" ? "true" : "false", av
+		}'
+	printf ' "progress": %s}\n' "$j"
+}
+
+# Starts lidar-models install <language> ($val: en or de; German with the
+# voice set under Voice, "voice voice_de"). It downloads about 120 MB and
+# takes minutes, so it goes on in a session of its own with nothing open
+# towards httpd, and the page follows it with "models". Only its start is
+# waited for (the first progress line past its checks, at most 10 s): what
+# refuses it (no space, the models' directory in RAM) is the error of this
+# request.
+models_install() {
+	case $val in en | de) ;; *) fail "bad language" ;; esac
+	case $(lidar-models status 2>/dev/null) in *busy=1*) fail "a speech model is being installed already" ;; esac
+	rm -f $MODELS_PROGRESS
+	setsid lidar-models install "$val" < /dev/null > /dev/null 2>&1 &
+	n=0
+	while [ $n -lt 50 ]; do
+		sleep 0.2
+		models_progress
+		case $ms in
+		error) fail "$(esc "${mm:-the install did not start}")" ;;
+		download | unpack | done) ok ;;
+		esac
+		n=$((n + 1))
+	done
+	# still checking what is installed: it runs
+	case $(lidar-models status 2>/dev/null) in *busy=1*) ok ;; esac
+	fail "the install did not start"
 }
 
 # ---------- files (read-only) ----------
@@ -957,7 +1031,7 @@ case $key in file | fireos_export | fireos_image | data_export | login | logout 
 
 case $key in
 stats | player | songs | services | network | setup) ;;
-wifi_scan | bt_scan | bt_devices | log | procs | system | settings | pending | ls | file | fireos | fireos_export | fireos_image | update | data_export | voice_key | voice) admin ;;
+wifi_scan | bt_scan | bt_devices | log | procs | system | settings | pending | ls | file | fireos | fireos_export | fireos_image | update | data_export | voice_key | voice | models) admin ;;
 upload | wifi_connect | set | fireos_import | data_import | login | auth_set | assistant_say)
 	[ "$REQUEST_METHOD" = POST ] && [ "$CONTENT_TYPE" = application/octet-stream ] ||
 		fail "$key needs POST with application/octet-stream"
@@ -966,7 +1040,7 @@ upload | wifi_connect | set | fireos_import | data_import | login | auth_set | a
 *)
 	[ "$REQUEST_METHOD" = POST ] && [ "$CONTENT_TYPE" = application/json ] ||
 		fail "commands need POST with application/json"
-	case $key in wifi_forget | bt_power | bt_pair | bt_forget | enable | disable | unset | reboot | voice_key_test | update_check | update_install | data_init) admin ;; esac
+	case $key in wifi_forget | bt_power | bt_pair | bt_forget | enable | disable | unset | reboot | voice_key_test | update_check | update_install | data_init | models_install) admin ;; esac
 	;;
 esac
 
@@ -1075,6 +1149,8 @@ voice_key) voice_key ;;
 voice_key_test) voice_key_test ;;
 voice) voice_state ;;
 assistant_say) assistant_say ;;
+models) models_status ;;
+models_install) models_install ;;
 reboot)
 	(sleep 1; reboot) >/dev/null 2>&1 &
 	ok

@@ -7,11 +7,13 @@
   color-scheme: light;
   --bg: #f4f5f7; --surface: #fff; --fg: #161a20; --muted: #5d6673; --line: #e4e7ec;
   --track: #e3e6eb; --knob-off: #8b94a1; --btn: #eef0f3; --btn-h: #e2e5ea;
-  --field: #fff; --field-line: #8d96a3; --code: #f1f3f6;
+  --field: #fff; --field-line: #858e9b; --code: #f1f3f6;
   --accent: #0e7490; --accent-h: #0b5f76; --on-accent: #fff; --accent-soft: #dff1f5; --accent-ink: #0b6079;
   --ok: #17794a; --ok-soft: #e2f4ea; --bad: #b42323; --bad-soft: #fbe7e5; --bad-solid: #c0392b;
   --warn: #8a5300; --warn-soft: #fdf1d8;
   --glow: #0891b2; --glow-2: #2563eb; --shade: rgba(16, 24, 40, .16); --glass: rgba(255, 255, 255, .72);
+  --lift: 0 1px 2px rgba(16, 24, 40, .04), 0 14px 34px -26px rgba(16, 24, 40, .3);
+  --edge: color-mix(in srgb, var(--accent) 13%, var(--line));   /* the top of a card's edge, where it catches the light */
   --led: #5fe3f0; /* the ring's wake colour, on the dark device in both themes */
 }
 :root[data-theme="dark"] {
@@ -23,6 +25,8 @@
   --ok: #5fd08f; --ok-soft: #15301f; --bad: #ff8a80; --bad-soft: #3b1d1b; --bad-solid: #c0392b;
   --warn: #f2c063; --warn-soft: #33270f;
   --glow: #5fe3f0; --glow-2: #7c9cff; --shade: rgba(0, 0, 0, .55); --glass: rgba(23, 28, 35, .72);
+  --lift: 0 20px 44px -34px rgba(0, 0, 0, .8);
+  --edge: color-mix(in srgb, var(--accent) 24%, var(--line));
 }
 
 /* base */
@@ -58,7 +62,8 @@ button, .btn { font: inherit; font-size: .9rem; font-weight: 550; color: var(--f
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   transition: background .12s, color .12s; }
 button:hover:not(:disabled), .btn:hover { background: var(--btn-h); }
-button:disabled { opacity: .45; cursor: default; }
+/* disabled: muted and solid, not faded, so its label stays readable */
+button:disabled, button:disabled:hover { background: var(--btn); color: var(--muted); box-shadow: none; cursor: default; }
 .btn .i { width: 18px; height: 18px; }
 .pri { background: var(--accent); color: var(--on-accent); }
 .pri:hover:not(:disabled), .btn.pri:hover { background: var(--accent-h); }
@@ -75,11 +80,16 @@ button.link:hover:not(:disabled) { background: none; text-decoration: underline;
 .soft:hover:not(:disabled) { background: var(--btn); }
 .wide { width: 100%; }
 
-/* cards, pills, messages */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; min-width: 0; }
-.card > * + * { margin-top: 12px; }
-.pill { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: .78rem; font-weight: 550;
-  background: var(--btn); color: var(--muted); white-space: nowrap; }
+/* cards, pills, messages: as in the web interface, a faint tint of the accent at the top and an edge that catches the light there */
+.card { min-width: 0; padding: 20px 22px; border: 1px solid transparent; border-radius: 18px; box-shadow: var(--lift);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface) 150px) padding-box,
+    linear-gradient(180deg, var(--edge), var(--line) 90px) border-box; }
+/* a pill that tells a state carries a dot; a hint does not */
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; font-size: .78rem;
+  font-weight: 600; background: var(--btn); color: var(--muted); white-space: nowrap; }
+.pill.on, .pill.warn { padding-left: 8px; }
+.pill.on::before, .pill.warn::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%;
+  background: currentColor; opacity: .8; }
 .pill.on { background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--bad-soft); color: var(--bad); }
 .pill.hint { background: var(--warn-soft); color: var(--warn); }
@@ -134,14 +144,24 @@ details > * + * { margin-top: 10px; }
 .top-act .icon-btn { width: 38px; min-height: 38px; padding: 0; color: var(--muted); justify-content: center; }
 .top-act .icon-btn:hover { color: var(--fg); }
 .top-cta { margin-left: 6px; padding: 0 16px; }
+/* phones: the section links in a menu under the top bar */
+.menu-btn { display: none; }
+.menu { position: fixed; inset: 68px 12px auto auto; margin: 0; min-width: 220px; padding: 8px; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--surface); color: var(--fg); box-shadow: 0 24px 60px -20px var(--shade); }
+.menu:popover-open { display: grid; gap: 2px; }
+.menu a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 9px;
+  color: var(--fg); text-decoration: none; font-weight: 550; }
+.menu a:hover { background: var(--btn); }
+.menu a[aria-current="page"] { color: var(--accent-ink); background: var(--accent-soft); }
+.links .ext, .menu .ext { width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; opacity: .7; }
 /* the language: EN | DE, shown once JavaScript runs (without it the pages are English) */
 .langsw { display: inline-flex; gap: 2px; padding: 3px; margin-right: 4px; border-radius: 10px; background: var(--btn); }
 .langsw button { min-height: 28px; padding: 0 8px; border-radius: 7px; background: transparent; color: var(--muted); font-size: .78rem; }
 .langsw button:hover:not(:disabled) { background: transparent; color: var(--fg); }
 .langsw button[aria-checked="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
-/* German runs longer: long compounds break at syllables; code and controls stay whole */
+/* German runs longer: long compounds break at syllables; code, controls and headings stay whole */
 :root[lang="de"] body { -webkit-hyphens: auto; hyphens: auto; }
-:root[lang="de"] :is(code, pre, .pill, button, .btn, input, select) { -webkit-hyphens: manual; hyphens: manual; }
+:root[lang="de"] :is(code, pre, .pill, button, .btn, input, select, h1, h2, h3, th, .pitch) { -webkit-hyphens: manual; hyphens: manual; }
 
 /* footer */
 .foot { padding: 40px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
@@ -155,11 +175,14 @@ details > * + * { margin-top: 10px; }
 
 @media (max-width: 860px) {
   .links { display: none; }
+  .top-act .menu-btn { display: inline-flex; }
 }
 @media (max-width: 640px) {
   .wrap { padding: 0 18px; }
   .top-in { gap: 12px; height: 56px; }
   .top-act a.icon-btn { display: none; }      /* the source link is in the page and the footer too */
+  .menu { inset: 62px 12px auto auto; }
+  .card { padding: 16px; border-radius: 16px; }
   .foot-in { grid-template-columns: minmax(0, 1fr); }
   .foot-links { justify-content: flex-start; }
 }

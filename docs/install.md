@@ -34,7 +34,10 @@
    ```
 
    This erases `system_b`. If your Fire OS runs from slot b, use `system_a`
-   and `lidar_slot a` instead.
+   and `lidar_slot a` instead. Fastboot does not report the slot Fire OS
+   runs from (neither Kaeru's nor U-Boot's `getvar` has it); the kernel
+   command line on the serial console (TM58) shows it as
+   `androidboot.slot_suffix=_a` or `_b` while Fire OS starts.
 3. **Shell.** The test system exports a root shell on a USB ACM gadget
    (`/dev/ttyACM0` on Linux hosts, a COM port on Windows). It also exports a
    USB NCM network interface: the device is `169.254.7.2/16`, so give the
@@ -68,7 +71,7 @@ the manual way needs: Kaeru fastboot already on the device, your own
   two images and checks them. A page cannot fetch GitHub release assets
   (their download URLs redirect to a host without CORS headers, tested),
   so the Pages workflow (`.github/workflows/pages.yml`, run again for every
-  published release) puts the release's images, gzipped (about 37 MB), and
+  published release) puts the release's images, gzipped (about 35 MB), and
   `release.json` with their SHA-256 next to the page; the page unpacks them
   and compares them with that and with the `digest` the GitHub API gives
   for each release file. Files you download or build yourself can still
@@ -78,7 +81,8 @@ the manual way needs: Kaeru fastboot already on the device, your own
 - For each phase a photo of the Echo's top shows the button to hold,
   circled: Action for Kaeru fastboot, Volume Up for U-Boot's.
 - It writes `boot_a` and `system_b` only and refuses any other partition.
-  If your Fire OS runs from slot b, install by hand as above.
+  If your Fire OS runs from slot b, install by hand as above; the page
+  cannot tell, so it says how to check before you accept.
 - Before each flash it checks which fastboot answers (Kaeru's for `boot_a`,
   U-Boot's for `system_b`) and asks for confirmation. It does not read the
   serial number.

@@ -6,33 +6,42 @@ With the `webui` service, `http://169.254.7.2/` on the USB host shows the
 Echo's state, plays music on it and holds every setting, also without
 Wi-Fi or Bluetooth set up. It is one page without anything loaded from
 elsewhere, with a light and a dark theme, a side bar on wide screens and,
-on a phone, four shortcuts at the bottom and the whole menu under "More".
-Each service switch and each setting sits in the category it belongs to:
+on a phone, four shortcuts at the bottom and the whole menu, the language,
+the theme and "Log out" under "More". The side bar and the phone's top bar
+show the device's short name and "lidar" with the running release. A "Skip
+to content" link is the first stop for the keyboard. Each service switch
+and each setting sits in the category it belongs to; a card that is about
+one service has its switch in the card's head, next to the state pill:
 
 - **Overview:** the LED ring as it is lit, the system volume and mute
-  (`lidar-volume`), what plays, the privacy switch, whether the speaker
-  tuning runs, Wi-Fi and Bluetooth at a glance, CPU load, memory, the three
-  board temperature sensors, the clock, the light sensor, USB traffic and
-  the supply rails.
+  (`lidar-volume`), what plays, and tiles for the microphones, the voice
+  assistant (ready, off, or the speech model missing or downloading), the
+  next timer or alarm, Wi-Fi with the signal in words, the Bluetooth phone
+  connected, and whether the speaker tuning runs.
 - **Music:** songs are dropped onto the page; the browser decodes them (any
   format it can play), converts them to 48 kHz 16-bit stereo and uploads
   them. `lidar-player` plays the library in order, with pause, seek and
-  skip. The library lives in RAM (`webui storage_mb`) and is gone after a
-  reboot.
-- **Sound:** the volume and its settings (`volume initial`,
-  `max_attenuation`, `sound`, `keepalive`), the tone controls as sliders
-  (`dsp bass`, `mid`, `treble`, `boost`, heard while they move; "Flat" puts
-  bass, mids and treble back to 0), the `volume` and `dsp` services, and
-  "Aux input": the mode as one choice, Off, Automatic or TV (Off switches
-  the `aux` service off, the others set `aux mode` and switch it on), the
-  channel (`speaker channel`: Stereo, Left, Right), the output
-  (`speaker output`: speaker or 3.5 mm jack; with the jack the speaker is
-  silent and the aux input off) and a note on the TV stereo pair.
+  skip. The library lives in RAM (`webui storage_mb`, in the Library card)
+  and is gone after a reboot. With an empty library the transport buttons
+  are disabled and the player offers "Add songs"; on a touch screen the
+  drop zone says "Choose audio files".
+- **Sound:** Volume first: the volume (with its level in dB as "Level"),
+  "Maximum volume" (`volume max_attenuation`, a slider from quiet to Full),
+  `initial`, `sound`, "Avoid clicks (faint hiss)" (`keepalive`) and the
+  `volume` service; then the tone controls as sliders (`dsp bass`, `mid`,
+  `treble`, `boost`, heard while they move; "Flat" puts bass, mids and
+  treble back to 0), the speaker tuning with the `dsp` switch in its head,
+  and across the page "Aux input": the mode as one choice, Off, Automatic
+  or TV (Off switches the `aux` service off, the others set `aux mode` and
+  switch it on), the channel (`speaker channel`: Stereo, Left, Right), the
+  output (`speaker output`: speaker or 3.5 mm jack; with the jack the
+  speaker is silent and the aux input off) and a note on the TV stereo pair.
 - **Voice:** the `assistant` and `voice` services, wake word, sensitivity,
-  language (and the German voice with German), the Claude API key
-  (write-only, with a test), the place for the weather, the time zone
-  (common ones by city, any other as a POSIX TZ string) and the alarm
-  volume. "Weather" finds the place by name from the browser, through
+  language (and the German voice with German), the speech model of that
+  language (below), the Claude API key (write-only, with a test), the place
+  for the weather, and "Time zone and alarm volume" (time zones by city,
+  any other as a POSIX TZ string). "Weather" finds the place by name from
+  the browser, through
   Open-Meteo's geocoding (`geocoding-api.open-meteo.com`, results in the
   page's language; the Echo is not asked), and a picked result is stored as
   `assistant latitude` and `longitude` (4 decimals) and `assistant place`
@@ -48,35 +57,53 @@ Each service switch and each setting sits in the category it belongs to:
   coloured; the ring lights up towards a wake word when one is heard.
   "Type to the assistant" sends a line as if it had been spoken and lists
   what was understood and answered; below it, what rings, the timers with
-  their time left and the alarms.
+  their time left and the alarms. When the microphones do not run, the
+  card says why (switched off, waiting for a reboot with "Reboot now", or
+  on but not running).
 - **Light ring:** the ring as it is lit, the `ring`, `visualizer` and
   `bootanim` services, brightness (`ring auto_brightness`,
   `min_brightness`), `visualizer style` and the volume arc (`volume ring`).
-- **Wi-Fi:** status (network, signal, band, bit rate, addresses), a scan
-  list to pick a network from, connect (saved as `wifi ssid` and `wifi
-  passphrase` and joined at once, through `lidar-wifi`) and forget, the
-  `wifi` service and `wifi country`, and "AirPlay": the `airplay` service
-  and `airplay name`, with a note on its volume and on what it pauses.
-  AirPlay sits here rather than under Bluetooth or Music because it is
-  reached over Wi-Fi and only works with it.
+- **Wi-Fi:** across the top the `wifi` switch and `wifi country` ("Wi-Fi
+  radio"); status (network, signal, band, bit rate, addresses), a scan
+  list to pick a network from (the network in use says "Connected", one
+  that is not WPA2-Personal says so in its row), the form to join opening
+  under the network picked, with a button that shows the passphrase
+  (saved as `wifi ssid` and `wifi passphrase` and joined at once, through
+  `lidar-wifi`), forget, and "AirPlay": the `airplay` switch, the device
+  name (below), with a note on its volume and on what it pauses. AirPlay
+  sits here rather than under Bluetooth or Music because it is reached
+  over Wi-Fi and only works with it.
 - **Bluetooth:** with the `bluetooth` service (it loads the Bluetooth
   driver): power, the speaker's state, pairing mode on and off, the paired
-  phones with a button to forget each, a scan of nearby devices (name,
-  address, type, signal) through `btmgmt`, and the `bluetooth` settings.
-- **Smart home:** the `zigbee` and `thread` services with their settings
-  and state (Thread: role, network, channel, PAN ID, border routing).
-- **Security:** the login (below), `webui listen`, and `telnet` with
-  `telnet listen`. Switching `telnet` on asks first: it is a root shell
-  without a password for everyone on the USB network.
-- **System:** release and kernel, updates and the data partition with the
-  backup of settings and data (see [Updates and the data
-  partition](#updates-and-the-data-partition)), reboot, "Run setup again",
-  the `webui` service (switching it off asks first) and `webui storage_mb`,
-  the files from Fire OS with backup and restore, and the download of the
-  Fire OS image with "I saved the file" (`webui fireos_image_saved`).
-- **Debug:** the kernel log with a filter and live follow, the previous
-  boot's log from pstore (after a crash or a warm reboot), processes,
-  storage, mounts and modules.
+  phones with a button to forget each, the speaker card with the
+  `bluetooth` switch, the device name, `pair_seconds` and `sound`, and
+  across the page a scan of nearby devices (name, address, type, signal)
+  through `btmgmt`.
+- **Device name:** one "Name" row, in the Bluetooth speaker card and in
+  the AirPlay card, sets `bluetooth name` and `airplay name` together (at
+  most 48 characters); while the two differ, the row shows both.
+- **Smart home:** the `zigbee` and `thread` services in their cards' heads,
+  with their settings, and "Thread network" (role, network, channel, PAN
+  ID, border routing) while the agent runs.
+- **Security:** the login (below); the web interface with its switch
+  (switching it off asks first) and `webui listen`; `telnet` with `telnet
+  listen` (switching it on asks first: a root shell without a password).
+  While anything is reachable from all networks without a login, the
+  view's head shows a warning pill that names it.
+- **System:** about (device, release, kernel, running time), "Reboot"
+  (asks in a dialog: music, timers and alarms stop for about a minute),
+  "Run setup again", and Updates (see [Updates and the data
+  partition](#updates-and-the-data-partition)).
+- **Backup and storage:** "Settings and data" (where they are kept), the
+  settings backup, the files from Fire OS with backup and restore, and the
+  download of the Fire OS image with "I saved the file" (`webui
+  fireos_image_saved`). The Fire OS files show as two lines, Wi-Fi
+  firmware and speaker tuning, with the files behind "Show the files".
+- **Diagnostics:** the kernel log with a filter and live follow, the
+  previous boot's log from pstore (after a crash or a warm reboot),
+  processes, storage, mounts and modules, and "Hardware": CPU load and
+  clock, memory, the board temperatures, the clock, the light sensor, USB
+  traffic and the supply rails.
 - **Files:** a read-only file browser with text preview (first 256 KB) and
   download. Device nodes, `/proc/kmsg`, `/proc/kcore`, process memory and
   debugfs are refused: reading some of them blocks, and debugfs register
@@ -92,6 +119,7 @@ A switch, slider or choice is sent the moment it is used, and its row says
 what became of it. What waits for a reboot is the Echo's to say
 (`lidar-feature pending`): while that list holds anything, a bar with
 "Reboot now" stays at the top and the rows in it say "after reboot"; a
+service's pill says "On after reboot" or "Running · off after reboot"; a
 change taken back leaves the list again, and after a reboot it is empty.
 The page asks for it when a view opens, after every change and when the
 Echo is back. In the API, `set`, `unset`, `enable` and `disable` answer
@@ -101,8 +129,27 @@ Echo is back. In the API, `set`, `unset`, `enable` and `disable` answer
 `lidar-feature` allows (`on|off` a switch, a range a slider, a few values
 buttons, more a list). A service or setting the page has no place for yet,
 from a newer image, shows under "Advanced" in the category of its service,
-or under System, so none is ever missing. Over Wi-Fi the switches show but
-are disabled, and the settings are not sent (see Login below).
+or under System, so none is ever missing. Choosing "All networks" for
+`webui listen`, `telnet listen`, `zigbee listen` or `thread listen` asks
+first, saying who can then reach what; the confirm is red, and "Cancel"
+leaves the setting as it was. On a phone each row's explanation is behind
+an "i" button; on a touch screen every control has a hit area of at least
+44 px.
+
+**Over Wi-Fi** a client gets the overview, the volume, the music and the
+state of the connections (see Login below). Security, Backup and storage
+and Files have a lock in the menu and show one card that says how to get
+everything: connect the USB cable and open `http://169.254.7.2/` on that
+computer. The other views show what they have with that line above it,
+Diagnostics only the Hardware tab; switches and buttons that only work over
+USB are disabled and say "Over the USB cable only".
+
+**When the Echo cannot be reached** a banner stays at the top, and the
+views are dimmed and take no input until it is back. After "Reboot" the
+banner says, without an error, that the Echo is restarting and the page
+reconnects by itself. Messages that something worked disappear after 4 s;
+errors stay 10 s, have a close button and are announced at once to screen
+readers.
 
 For the Voice view the API has `voice`, which answers `{"voice": ...,
 "wake": ..., "stt": ..., "tts": ..., "assistant": ...}` with the contents
@@ -116,6 +163,27 @@ and the answer, after at most 6 s (the weather can take a few), is
 `answered` is true. Both are for the USB network only. `stats` carries
 `tts` too: while its `prepare` is there, every view shows a banner that
 the voice is preparing its phrases and keeps the CPU busy.
+
+**Speech model.** The assistant needs the speech model of its language
+(`lidar-models`). Voice › Assistant and the setup's voice step show it:
+installed (language, voice, size), missing, of another language, or
+failed, with "Download speech model (about … MB)" and its progress; while
+it downloads, every view shows the banner too, and the page may be left.
+The shell command is under "Advanced". The API, for the USB network only:
+
+- `models`: `{"installed": {"lang": "en", "voice": "kristin"} | null,
+  "size_mb": ..., "free_mb": ..., "busy": true|false, "available": [{"lang":
+  "en", "voice": "kristin", "download_mb": 116, "size_mb": 129}, ...],
+  "progress": {"state": "download"|"unpack"|"verify"|"done"|"error",
+  "percent": ..., "lang": ..., "voice": ..., "message": ...} | null}`, from
+  `lidar-models status` and `/run/lidar-models.progress`.
+- `models_install=<en|de>` (command): starts `lidar-models install` in a
+  session of its own (`setsid`) and waits up to 10 s for its first
+  progress line; answers `{"ok": true}`, or the error it stopped with, "a
+  speech model is being installed already", "the install did not start" or
+  "bad language".
+- `stats` carries `models` (`{"state", "percent"}` while one downloads,
+  unpacks or is checked, else `null`).
 
 ## Language
 
@@ -134,7 +202,10 @@ device needs, logs and file contents are never translated.
 
 Until it has been finished once (`webui setup_done`),
 the web interface opens a setup for clients on the USB network; "Run setup
-again" under System starts it later. Every step can be skipped.
+again" under System starts it later. It takes the whole page (no menu),
+and the same footer, Back, Skip and Next ("Save and continue" on a step
+with input), stays at the bottom of the screen on a phone; when Next is
+disabled, a line next to it says why. Every step can be skipped.
 
 1. *Protect the web interface*: a PIN or password for the web interface,
    and of whom it is asked (see Login below). Skipping it leaves the web
@@ -147,25 +218,32 @@ again" under System starts it later. Every step can be skipped.
    Fire OS is still on `system_a`. The partition is only read, never
    mounted. The image is private: keep it, never share or publish it.
    Ticking "I saved the file" sets `webui fireos_image_saved`.
-4. *Data partition*: offered while `userdata` is not lidar's yet, with what
-   moves there and what setting it up erases (see below). Ticked, "Next"
-   asks once more in the same dialog as System, then formats it
-   (`lidar-data init --erase`); the restart at the end, which the summary
-   offers, moves settings and data over.
+4. *Settings and data*: offered while `userdata` is not lidar's yet, with
+   what moves there and what setting it up erases (see below). Ticked,
+   "Next" asks once more in the same red dialog as Backup and storage, then
+   formats it (`lidar-data init --erase`); the restart at the end, which
+   the summary offers, moves settings and data over.
 5. *Wi-Fi*: scan and join, as under Wi-Fi.
-6. *Device name*: the name phones show for the Bluetooth speaker
-   (`bluetooth name`), after a reboot. It is not a network hostname.
-7. *Voice assistant*: wake word, language, sensitivity and the Claude API
-   key (the `voice` settings), and optionally the place for the weather,
-   found and stored as under Voice. The web interface never returns the
-   key, only whether one is set and its last four characters. "Test key"
-   asks the Anthropic API for its model list from the Echo, over TLS with
-   the key on `socat`'s standard input; it needs Wi-Fi and a set clock. The
-   assistant uses them with speech recognition and speech output (see
-   [Speech recognition](voice.md#speech-recognition) and
-   [Speech output](voice.md#speech-output)) once a speech model is installed
-   (`lidar-models install`, about 120 MB over Wi-Fi), and Claude when a key
-   is set.
+6. *Device name*: the name phones, iPhones and Macs show, for Bluetooth
+   and AirPlay alike (`bluetooth name` and `airplay name`), after a reboot.
+   It is not a network hostname.
+7. *Voice assistant*: wake word, language and sensitivity (the `voice`
+   settings), with the same controls as under Voice, and the speech model
+   of that language with its download (see Speech model above).
+8. *Claude*: the API key. The web interface never returns it, only whether
+   one is set and its last four characters. "Test key" asks the Anthropic
+   API for its model list from the Echo, over TLS with the key on `socat`'s
+   standard input; it needs Wi-Fi and a set clock.
+9. *Weather*: the place, found and stored as under Voice.
+10. *Summary*: what each step left, with "skipped" for a step skipped and
+    "Speech model missing" while the assistant cannot answer yet, and
+    "Reboot now" when something waits for a restart.
+11. *Done*.
+
+The assistant uses speech recognition and speech output (see
+[Speech recognition](voice.md#speech-recognition) and
+[Speech output](voice.md#speech-output)) once the speech model is
+installed, and Claude when a key is set.
 
 The setup adds these to the API: `setup` (finished or not, whether this
 client may run it, and the state of the login; answered for everyone),
@@ -186,15 +264,17 @@ backend, not against the Echo.
 An update (`lidar-update`) writes a release onto the system slot that does
 not run and has U-Boot try it at the next start; the settings and data
 that have to survive it live on the data partition (`lidar-data`), which
-an update leaves alone. System has a card for each:
+an update leaves alone. Updates is a card across System; the rest is under
+Backup and storage:
 
 - **Updates:** the release that runs and its slot, and the newest release
   once "Check for updates" asked for it (`lidar-update check`, a few
   seconds, needs Wi-Fi). With a newer one the card lists what keeps the
   update from starting, each with what to do and a button to the card that
-  does it: no data partition (Data partition), lidar's copy of the Fire OS
-  files incomplete (Fire OS files), the Fire OS image not saved (Fire OS
-  image, where "I saved the file" sets `webui fireos_image_saved`). While
+  does it: no place of their own for settings and data (Settings and
+  data), lidar's copy of the Fire OS files incomplete (Fire OS files), the
+  Fire OS image not saved (Fire OS image, where "I saved the file" sets
+  `webui fireos_image_saved`). While
   the other slot still holds Fire OS, the card says that installing erases
   it there for good, the install asks once more, and a checkbox continues
   without the saved image (`--skip-image-backup`). The install button also
@@ -210,26 +290,32 @@ an update leaves alone. System has a card for each:
   the clock was not set yet when the Echo started): updated to the new
   release, or it did not start and the Echo is back on the one before. A
   failed update shows why, and "Try again".
-- **Data partition:** in use (with size and free space), set up and waiting
-  for a restart, not set up, or not present. Not set up, the card says what
-  moves there (settings, pairings, the copy of the Fire OS files, the
-  speech models: on the slot they are lost when it is replaced) and what
-  setting it up erases: what Fire OS stored on `userdata`, its own settings
-  and account data, not Fire OS itself. "Set up…" asks in a dialog first,
-  with a red confirm button, as the install over Fire OS does; the restart
-  moves settings and data over.
-- **Backup**, in the same card: "Download settings backup"
+- **Settings and data:** "Safe from updates" (with size and free space),
+  set up and waiting for a restart, not set up, or "With the system" when
+  there is no `userdata`. Not set up, the card says what moves there
+  (settings, pairings, the copy of the Fire OS files, the speech models:
+  kept with the system they are lost when an update replaces it) and what
+  setting it up erases: what Fire OS stored on `userdata`, its own
+  settings and account data, not Fire OS itself. The partition's name is
+  in the small print. "Set up…" asks in a dialog first, with a red confirm
+  button, as the install over Fire OS does; the restart moves settings and
+  data over.
+- **Settings backup**, its own card: "Download settings backup"
   (`lidar-backup.tar` from `lidar-data export`: settings and data without
   the speech models) with the warning that it holds the Wi-Fi passphrase,
   the API key, the login's hash and the pairing keys, and "Restore settings
-  backup…" (only onto the data partition; asks first): `lidar-data import`
-  checks it, and it replaces settings and data at the next restart, which
-  the card offers. The Fire OS files card names its pair "Download Fire OS
-  files backup" and "Restore Fire OS files backup…".
+  backup…" (only onto the data partition, so not offered without one;
+  asks first): `lidar-data import` checks it, and it replaces settings and
+  data at the next restart, which the card offers. The Fire OS files card
+  names its pair "Download Fire OS files backup" and "Restore Fire OS
+  files backup…".
 
-Until the first answer to `update` the two cards say that they are reading
-the status, and if it fails, "Could not read the update status" with
-"Try again".
+Until the first answer to `update`, Updates says it is reading the update
+status and Settings and data that it is reading where they are kept; if
+that fails, each says it could not, with "Try again".
+
+The cards of a two-column view are shared between the columns so that the
+columns end as level as the cards allow, for what they hold at the moment.
 
 A new data partition and a restored backup also show the "Reboot now" bar
 at the top. The API, for the USB network only:
