@@ -22,14 +22,24 @@ OUT=/work/out
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
+# Additional packages for optional companion services.
+COMPANION_RUNTIME=()
+COMPANION_DEVEL=()
+
+if [ -n "${LIDAR_COMPANION:-}" ]; then
+    COMPANION_RUNTIME=(libprotobuf libcurl mpg123)
+    COMPANION_DEVEL=(protobuf-dev curl-dev nlohmann-json)
+fi
+
 mkdir -p "$T/initramfs" "$T/fs/boot/extlinux"
 curl -fsSL "$REL/$ROOTFS" -o "$T/$ROOTFS"
 echo "$ROOTFS_SUM  $T/$ROOTFS" | sha256sum -c --quiet
 tar -xzf "$T/$ROOTFS" -C "$T/initramfs"
 python3 /work/tools/alpine-fetch.py "$T/initramfs" alsa-utils i2c-tools evtest iw wpa_supplicant \
 	wireless-regdb busybox-extras uboot-tools webrtc-audio-processing-2 socat libgpiod cjson \
-	alsa-ucm-conf bluez-btmgmt bluez dbus bluez-alsa bluez-alsa-utils bluez-tools e2fsprogs-extra \
-	onnxruntime avahi libplist libsodium libgcrypt libconfig popt su-exec
+	alsa-ucm-conf bluez-btmgmt bluez-btmon bluez dbus bluez-alsa bluez-alsa-utils bluez-tools e2fsprogs-extra \
+	onnxruntime avahi libplist libsodium libgcrypt libconfig popt su-exec dropbear dropbear-scp tcpdump vim procps-ng \
+	"${COMPANION_RUNTIME[@]}"
 # Package scripts do not run here: the system bus's own user, which dbus'
 # install script would add, and the one avahi-daemon drops to
 grep -q '^messagebus:' "$T/initramfs/etc/passwd" ||
@@ -123,8 +133,16 @@ install -m755 "$T/lidar-listen" "$T/initramfs/usr/bin/lidar-listen"
 # for musl against an Alpine sysroot, cached per Alpine release in /src and
 # rebuilt when the package list or the lock changes.
 SYSROOT=/src/alpine-sysroot-$ALPINE
+
+if [ -n "${LIDAR_COMPANION:-}" ]; then
+    SYSROOT="${SYSROOT}-companion"
+fi
 SYSPKGS="musl-dev libstdc++-dev gcc alsa-lib-dev webrtc-audio-processing-2-dev cjson-dev openssl-dev onnxruntime-dev
 	libplist-dev libsodium-dev libgcrypt-dev libconfig-dev popt-dev avahi-dev util-linux-dev glib-dev"
+if [ "${#COMPANION_DEVEL[@]}" -gt 0 ]; then
+    SYSPKGS="$SYSPKGS ${COMPANION_DEVEL[*]}"
+fi
+
 SYSKEY="$SYSPKGS $(sha256sum < $LOCK | cut -c1-16)"
 if [ "$(cat "$SYSROOT/.complete" 2>/dev/null)" != "$SYSKEY" ]; then
 	rm -rf "$SYSROOT"
@@ -143,6 +161,14 @@ clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
 	-std=gnu11 -O2 -ffp-contract=fast -Wall -Wextra -Wno-nullability-completeness \
 	-s -o "$T/lidar-dsp" /work/tools/lidar-dsp.c -lcjson -lasound -lm
 install -m755 "$T/lidar-dsp" "$T/initramfs/usr/bin/lidar-dsp"
+# Bluetooth headphone output worker
+clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
+	-std=gnu11 -O2 -Wall -Wextra -Wno-nullability-completeness \
+	-s -o "$T/lidar-bt-output" /work/tools/lidar-bt-output.c -lasound
+install -m755 "$T/lidar-bt-output" "$T/initramfs/usr/bin/lidar-bt-output"
+install -m755 /work/tools/lidar-bt-supervisor.sh "$T/initramfs/usr/bin/lidar-bt-supervisor"
+
+
 aarch64-linux-gnu-gcc -O2 -Wall -static -o "$T/lidar-xmodem" /work/tools/lidar-xmodem.c
 install -m755 "$T/lidar-xmodem" "$T/initramfs/usr/bin/lidar-xmodem"
 # HTTPS with a checked certificate, for lidar-update
@@ -162,6 +188,44 @@ clang --target=aarch64-alpine-linux-musl --sysroot="$SYSROOT" -fuse-ld=lld \
 	-std=gnu11 -O2 -ffp-contract=fast -Wall -Wextra -Wno-nullability-completeness \
 	-s -o "$T/lidar-aux" /work/tools/lidar-aux.c -lasound -lm
 install -m755 "$T/lidar-aux" "$T/initramfs/usr/bin/lidar-aux"
+# Optional Home Assistant and Sendspin companion services.
+# Built independently against the same target Alpine sysroot.
+if [ -n "${LIDAR_COMPANION:-}" ]; then
+    echo "Building LIDAR companion services"
+
+    if [ ! -x "$LIDAR_COMPANION/lidar/build-all.sh" ]; then
+        echo "Invalid LIDAR_COMPANION: $LIDAR_COMPANION" >&2
+        exit 1
+    fi
+
+    SYSROOT="$SYSROOT" \
+        SENDSPIN_SRC="/src/sendspin-integrated-$ALPINE" \
+        SENDSPIN_BUILD="/src/build/sendspin-integrated-$ALPINE" \
+        bash "$LIDAR_COMPANION/lidar/build-sendspin.sh"
+
+    SYSROOT="$SYSROOT" \
+        bash "$LIDAR_COMPANION/lidar/build-all.sh"
+
+    install -m755 \
+        "$LIDAR_COMPANION/out-lidar/lidar-ha" \
+        "$LIDAR_COMPANION/out-lidar/lidar-sendspin" \
+        "$T/initramfs/usr/bin/"
+
+    LICENSE_DIR="$T/initramfs/usr/share/licenses/lidar-ha-services"
+
+    install -d "$LICENSE_DIR"
+
+    install -m644 \
+        "$LIDAR_COMPANION/LICENSE" \
+        "$LIDAR_COMPANION/THIRD_PARTY_NOTICES.md" \
+        "$LIDAR_COMPANION/PROVENANCE.txt" \
+        "$LICENSE_DIR/"
+
+    install -m644 \
+        "$LIDAR_COMPANION"/licenses/*.txt \
+        "$LICENSE_DIR/"
+fi
+
 # Wake word detector and its "Hey Jarvis" model: mk-wakeword.sh fetches the
 # model and the sources of TensorFlow Lite Micro, pinned, and builds
 # lidar-wakeword against the sysroot like the tools above. The licence texts
@@ -231,9 +295,20 @@ install -m755 /work/tools/lidar-fireos.sh "$T/initramfs/usr/bin/lidar-fireos"
 install -m755 /work/tools/lidar-time.sh "$T/initramfs/usr/bin/lidar-time"
 install -m755 /work/tools/lidar-models.sh "$T/initramfs/usr/bin/lidar-models"
 install -m755 /work/tools/lidar-wake.sh "$T/initramfs/usr/bin/lidar-wake"
+
+# Home Assistant and Sendspin native service launchers
+install -m755 /work/tools/lidar-ha-service.sh "$T/initramfs/usr/bin/lidar-ha-service"
+install -m755 /work/tools/lidar-ha-play.sh "$T/initramfs/usr/bin/lidar-ha-play"
+install -m755 /work/tools/lidar-sendspin-service.sh "$T/initramfs/usr/bin/lidar-sendspin-service"
+
 install -m755 /work/tools/lidar-airplay.sh "$T/initramfs/usr/bin/lidar-airplay"
 install -m755 /work/tools/lidar-data.sh "$T/initramfs/usr/bin/lidar-data"
+
+# Optional, physically provisioned SSH administration
+install -m755 /work/tools/lidar-ssh.sh "$T/initramfs/usr/bin/lidar-ssh"
+install -m755 /work/tools/lidar-sshd.sh "$T/initramfs/usr/bin/lidar-sshd"
 install -m755 /work/tools/lidar-update.sh "$T/initramfs/usr/bin/lidar-update"
+install -m755 /work/tools/lidar-webadmin.sh "$T/initramfs/usr/bin/lidar-webadmin"
 # Thread border router: ot-br-posix, pinned, built for musl against the
 # sysroot like the tools above. Its sources (with submodules) are cached in
 # /src. The vendor and product name end up in the border agent's mDNS
@@ -529,6 +604,66 @@ fi
 # Settings and data: on the data partition if there is one, on the slot
 # otherwise; /etc/lidar.conf points at the settings from here on
 lidar-data boot
+
+# System network identity. Applied only at boot, so the kernel, DHCP
+# client and mDNS services all start with the same hostname.
+host=$(lidar-feature get system hostname)
+host=${host:-lidar}
+
+if hostname "$host"; then
+	printf '%s\n' "$host" > /etc/hostname
+	printf '127.0.0.1\tlocalhost localhost.localdomain %s\n::1\tlocalhost localhost.localdomain\n' \
+		"$host" > /etc/hosts
+	printf 'lidar: hostname set to %s\n' "$host" > /dev/kmsg
+else
+	echo "lidar: cannot set system hostname" > /dev/kmsg
+fi
+
+# Persistent, user-editable system messages. Never execute their contents.
+# Keep the directory, not individual files, so sysadmins may edit them.
+# Boilerplate suggestion
+if lidar-feature keep /var/lib/lidar-system; then
+	system_dir=/var/lib/lidar-system
+
+	if [ ! -e "$system_dir/motd" ]; then
+		printf '%s\n' \
+			'Welcome to Mainline Lidar.' \
+			'Amazon Echo Plus (2nd gen) running Alpine Linux.' \
+			'' \
+			'Configuration: lidar-feature' \
+			'Web administration: lidar-webadmin start' \
+			'Requires SSH forwarding of TCP port 8085.' \
+			'Open http://127.0.0.1:8085/ in your browser.' \
+			'Stop administration: lidar-webadmin stop' \
+			'Firmware updates: lidar-update' \
+			'Edit this message: /etc/motd' \
+			> "$system_dir/motd"
+	fi
+
+	if [ ! -e "$system_dir/banner" ]; then
+		printf '%s\n' \
+			'LIDAR - Amazon Echo Plus Gen2' \
+			'Mainline Linux' \
+			> "$system_dir/banner"
+	fi
+
+	ln -sfn "$system_dir/motd" /etc/motd
+	ln -sfn "$system_dir/banner" /etc/lidar-banner
+
+	if [ -r /etc/lidar-banner ]; then
+		while IFS= read -r line || [ -n "$line" ]; do
+			printf '<6>lidar: %s\n' "$line" > /dev/kmsg
+		done < /etc/lidar-banner
+	fi
+else
+	echo "lidar: cannot initialise persistent system messages" > /dev/kmsg
+fi
+
+
+# SSH is disabled until provisioned through the USB serial console.
+# The supervisor recreates the persistent bind mount and starts Dropbear
+# only when explicitly enabled and an authorised key exists.
+echo '::respawn:/usr/bin/lidar-sshd' >> /etc/inittab
 # The settings as this boot started with them: "lidar-feature pending" tells
 # a change from a change undone (holds the secrets too: root only)
 (umask 077; cp /etc/lidar.conf /run/lidar.conf.boot 2>/dev/null || : > /run/lidar.conf.boot)
@@ -610,6 +745,49 @@ elif lidar-feature enabled dsp; then
 		echo "lidar: no speaker tuning, speaker untuned" > /dev/kmsg
 	fi
 fi
+# Bluetooth output must never fall back to the physical speaker.
+# Protect lidar_dmix itself: Sendspin and the volume keep-alive may
+# open it directly, bypassing the lidar_speaker plug PCM.
+#
+# Prefer clocked, silent loopback playback over an unpaced null PCM.
+# If loopback is unavailable, deliberately make playback fail.
+# Microphone, reference and line-input PCMs remain unchanged.
+if [ "$(lidar-feature get speaker output)" = bluetooth ] &&
+   [ ! -e /run/lidar-dsp/active ]; then
+	if modprobe snd-aloop pcm_substreams=1 &&
+	   [ -d /proc/asound/Loopback/pcm0p ]; then
+		silent_pcm='hw:Loopback,0,0'
+	else
+		silent_pcm='hw:LidarBlocked,0'
+	fi
+
+	if awk -v pcm="$silent_pcm" '
+		/^pcm\.lidar_dmix \{$/ {
+			inside = 1
+			blocks++
+		}
+		inside && /pcm "hw:amazonlidar,0"/ {
+			sub(/hw:amazonlidar,0/, pcm)
+			replaced++
+		}
+		{ print }
+		inside && /^}$/ { inside = 0 }
+		END {
+			if (blocks != 1 || replaced != 1 || inside)
+				exit 1
+		}
+	' /etc/asound.conf > /etc/asound.conf.new &&
+	   mv /etc/asound.conf.new /etc/asound.conf; then
+		echo "lidar: Bluetooth output unavailable, playback suppressed ($silent_pcm)" > /dev/kmsg
+	else
+		# Never retain a configuration routing named playback
+		# devices to the physical speaker if suppression fails.
+		rm -f /etc/asound.conf.new
+		echo "lidar: cannot configure silent playback, disabling named audio PCMs" > /dev/kmsg
+		rm -f /etc/asound.conf || exit 1
+	fi
+fi
+
 # The sound devices (the codec's and the loopback's, all there now) for the
 # audio group too, which shairport-sync's user is in
 [ ! -d /dev/snd ] || { chgrp -R audio /dev/snd && chmod g+rw /dev/snd/*; }
@@ -627,18 +805,11 @@ if [ -d /sys/kernel/config/usb_gadget ] && [ -n "$(ls /sys/class/udc 2>/dev/null
 	ip addr add 169.254.7.2/16 dev usb0 && ip link set usb0 up
 	# The USB serial console exists now: let init run a shell on it too
 	echo 'ttyGS0::respawn:-/bin/sh' >> /etc/inittab
-	# Second way in if the serial shell is stuck: telnet, no auth. Unless
-	# the owner asks for every interface, the listening socket is tied to
-	# usb0 (SO_BINDTODEVICE), so the shell cannot be reached over Wi-Fi.
-	# Init owns the bound listener: it restarts it and resets the signals a
-	# background job would ignore, so Ctrl-C works in telnet sessions.
+	# Optional recovery shell, physically connected USB network only.
+	# Never expose unauthenticated Telnet over Wi-Fi.
 	if lidar-feature enabled telnet; then
-		if [ "$(lidar-feature get telnet listen)" = any ]; then
-			busybox-extras telnetd -l /bin/sh
-		else
-			echo '::respawn:/usr/bin/lidar-listen usb0 23 busybox-extras telnetd -i -l /bin/sh' \
-				>> /etc/inittab
-		fi
+		echo '::respawn:/usr/bin/lidar-listen usb0 23 busybox-extras telnetd -i -l /bin/sh' \
+			>> /etc/inittab
 	fi
 fi
 # The clock (no RTC on this board): the last saved time now, NTP once the
@@ -647,6 +818,8 @@ lidar-time restore
 echo '::respawn:/usr/bin/lidar-time daemon' >> /etc/inittab
 # System volume and LED ring: init owns the daemons and restarts them
 if lidar-feature enabled volume; then
+	lidar-feature keep /var/lib/lidar-volume >/dev/null 2>&1 ||
+		echo "lidar: volume state will not persist across reboots" > /dev/kmsg
 	echo '::respawn:/usr/bin/lidar-volume daemon' >> /etc/inittab
 fi
 if lidar-feature enabled ring && [ -e /sys/class/leds/ring1:red/brightness ]; then
@@ -676,7 +849,12 @@ fi
 # large for RAM); local time from voice timezone (a checked POSIX TZ string)
 lidar-feature keep /var/lib/lidar-models >/dev/null 2>&1 ||
 	echo "lidar: /var/lib/lidar-models not kept: no speech models" > /dev/kmsg
-if lidar-feature enabled assistant; then
+if lidar-feature enabled voice &&
+   lidar-feature enabled homeassistant &&
+   [ -x /usr/bin/lidar-ha ]; then
+	echo '::respawn:/usr/bin/lidar-ha-service' >> /etc/inittab
+elif lidar-feature enabled voice &&
+     lidar-feature enabled assistant; then
 	lidar-feature keep /var/lib/lidar-assistant >/dev/null 2>&1 ||
 		echo "lidar: /var/lib/lidar-assistant not kept: alarms are lost at reboot" > /dev/kmsg
 	# its voice (lidar-tts, see Speech output) once the boot is done; the
@@ -704,8 +882,9 @@ if lidar-feature enabled thread; then
 			>> /etc/inittab
 	fi
 fi
-# The D-Bus system bus, for Bluetooth and AirPlay
-if lidar-feature enabled bluetooth || lidar-feature enabled airplay; then
+# The D-Bus system bus, shared by Bluetooth, AirPlay and Sendspin
+if lidar-feature enabled bluetooth || lidar-feature enabled airplay ||
+   lidar-feature enabled sendspin; then
 	mkdir -p /run/dbus
 	dbus-uuidgen --ensure
 	echo '::respawn:/usr/bin/dbus-daemon --system --nofork --nopidfile' >> /etc/inittab
@@ -715,16 +894,26 @@ fi
 # the one before, bluetoothd for the bus and the driver loaded below.
 if lidar-feature enabled bluetooth; then
 	for s in 'lidar-bluetooth bluetoothd' 'lidar-bluetooth bluealsa' 'lidar-bluetooth aplay' \
-		'lidar-bluetooth daemon'; do
+		'lidar-bluetooth daemon' 'lidar-bt-supervisor'; do
 		echo "::respawn:/usr/bin/$s" >> /etc/inittab
 	done
 fi
-# AirPlay receiver: avahi-daemon (mDNS on wlan0), nqptp and shairport-sync,
-# once the boot is done and only if there is Wi-Fi (lidar-airplay)
+# Shared mDNS discovery for AirPlay and Sendspin.
+if lidar-feature enabled airplay || lidar-feature enabled sendspin; then
+	echo '::respawn:/usr/bin/lidar-airplay avahi' >> /etc/inittab
+fi
+
+# AirPlay receiver.
 if lidar-feature enabled airplay; then
-	for s in avahi nqptp shairport; do
+	for s in nqptp shairport; do
 		echo "::respawn:/usr/bin/lidar-airplay $s" >> /etc/inittab
 	done
+fi
+
+# Music Assistant Sendspin player.
+if lidar-feature enabled sendspin &&
+   [ -x /usr/bin/lidar-sendspin ]; then
+	echo '::respawn:/usr/bin/lidar-sendspin-service' >> /etc/inittab
 fi
 # Web interface: the player daemon, and httpd tied to usb0 unless the owner
 # asks for every interface (as for telnet)
@@ -820,6 +1009,14 @@ else
 	echo feature.telnet=1 > "$T/fs/etc/lidar.conf"
 fi
 chmod 600 "$T/fs/etc/lidar.conf"
+
+# Report packaged filesystem and uncompressed initramfs sizes.
+echo "Image filesystem size:"
+du -sh "$T/fs"
+echo "Uncompressed initramfs size:"
+du -sh "$T/initramfs"
+echo "Compressed initramfs size:"
+du -h "$T/fs/boot/initramfs.gz"
 
 rm -f "$OUT/lidar-test-system.ext4"
 mke2fs -q -t ext4 -L lidar-test -d "$T/fs" "$OUT/lidar-test-system.ext4" 256M

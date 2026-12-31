@@ -28,7 +28,7 @@
 #                                 blocker=data|fireos_copy|fireos_image
 #                                               (one line each) what keeps an
 #                                               update from starting
-#                                 phase=idle|download|verify|ready|failed
+#                                 phase=idle|upload|download|verify|ready|failed
 #                                 target=       the version being installed
 #                                 progress=<bytes> <total>   while downloading
 #                                 error=        why it failed
@@ -43,6 +43,8 @@
 #                               and go on in the background (see status)
 #        lidar-update install --file <image> [--skip-image-backup]
 #                               an image file (your own build) instead
+#        lidar-update upload <bytes> [--skip-image-backup]
+#                               stage an image from stdin, then install detached
 #        lidar-update confirm   at boot (init): the update that just booted
 #                               is good, or note that U-Boot went back
 REPO=https://github.com/LeagueRaINi/lidar-mainline
@@ -53,6 +55,7 @@ LATEST=/run/lidar-update.latest
 MNT=/run/lidar-update.mnt.$$	# per process: two at once must not unmount each other's
 REC=/media/data/update
 LOCK=/run/lidar-update.lock
+UPLOAD=/media/data/update/upload/image.ext4
 CONFIRMED=/run/lidar-update.confirmed	# this boot's confirm ran
 
 log() { echo "lidar-update: $*" > /dev/kmsg; }
@@ -86,8 +89,31 @@ holds() {
 blockers() { # what the other slot holds, [skip]: one per line
 	mountpoint -q /media/data || echo data
 	[ "$1" = fireos ] || return 0
-	lidar-fireos status 2>/dev/null | awk -F '\t' '$3 == "required" && $4 == "" { bad = 1 } { n++ }
-		END { exit !(bad || !n) }' && echo fireos_copy
+	# The original firmware must survive the overwrite on userdata.
+	# Reject failed status queries, missing or empty required files,
+	# and incomplete checksum records.
+	if ! fireos_status=$(lidar-fireos status 2>/dev/null) ||
+		! mountpoint -q /var/lib/lidar-fireos ||
+		! awk -F '\t' '
+			$3 == "required" {
+				key = $1 "/" $2
+				seen[key]++
+				if ($4 !~ /^[0-9]+$/ || $4 + 0 <= 0 ||
+				    length($5) != 16 || $5 !~ /^[0-9a-f]+$/)
+					bad = 1
+			}
+			END {
+				if (seen["wifi/WIFI_RAM_CODE_MT7668.bin"] != 1 ||
+				    seen["wifi/WIFI_RAM_CODE2_SDIO_MT7668.bin"] != 1 ||
+				    seen["dsp/AFE.cfg"] != 1)
+					bad = 1
+				exit bad
+			}' <<EOF
+$fireos_status
+EOF
+	then
+		echo fireos_copy
+	fi
 	[ -n "$2" ] || [ "$(lidar-feature get webui fireos_image_saved)" = yes ] || echo fireos_image
 }
 
@@ -99,11 +125,19 @@ status() {
 	phase=idle detail=
 	[ ! -r $STATE ] || read -r phase detail < $STATE
 	if running; then
-		[ "$phase" != download ] || [ ! -r $PROG ] || echo "progress=$(cat $PROG)"
+        case $phase in
+        upload)
+            if [ -r "$PROG" ]; then
+                read -r _ total < "$PROG"
+                bytes=$(stat -c %s "$UPLOAD" 2>/dev/null) || bytes=0
+                echo "progress=$bytes $total"
+            fi ;;
+        download) [ ! -r "$PROG" ] || echo "progress=$(cat "$PROG")" ;;
+        esac
 		[ -z "$detail" ] || echo "target=$detail"
 	else
 		# an install that died without saying so
-		case $phase in download | verify) phase=failed; detail="the update stopped unexpectedly" ;; esac
+		case $phase in upload | download | verify) phase=failed; detail="the update stopped unexpectedly" ;; esac
 		h=$(holds)
 		echo "other_holds=$h"
 		blockers "$h" | sed 's/^/blocker=/'
@@ -131,6 +165,51 @@ check() {
 state() { echo "$*" > $STATE.new && mv $STATE.new $STATE; }
 fail() { state failed "$*"; log "failed: $*"; echo "lidar-update: $*" >&2; exit 1; }
 
+# Only this fixed, updater-owned staging path may be removed. Call locked.
+clean_upload() {
+    mountpoint -q /media/data || return 0
+    [ ! -L "$REC" ] && [ ! -L "${UPLOAD%/*}" ] || return 1
+    rm -f "$UPLOAD"
+}
+
+upload() {
+    len=$1; shift
+    case "$#:$*" in 0:|1:--skip-image-backup) ;; *) die "invalid upload option" ;; esac
+    case $len in ''|*[!0-9]*|0?*) die "bad upload size" ;; esac
+    [ "$len" -gt 0 ] && [ "$len" -le 2147483647 ] || die "bad upload size"
+    exec 8> "$LOCK"
+    flock -n 8 || die "an update is already running"
+    mountpoint -q /media/data || die "no data partition"
+    [ -e "$CONFIRMED" ] && [ ! -r "$REC/pending" ] || die "system not ready for update"
+    to=$(other)
+    case $to in a|b) ;; *) die "unknown inactive slot" ;; esac
+    dev=/dev/disk/by-partlabel/system_$to
+    [ -b "$dev" ] || die "missing inactive slot"
+    psz=$(($(cat "/sys/class/block/$(basename "$(readlink -f "$dev")")/size") * 512))
+    [ "$len" -le "$psz" ] || die "image does not fit inactive slot"
+    clean_upload || die "unsafe staging directory"
+    free=$(df -Pk /media/data | awk 'NR==2 {print $4}')
+    case $free in ''|*[!0-9]*) die "cannot determine userdata free space" ;; esac
+    # Reserve 64 MiB after the image is staged.
+    [ "$free" -ge "$(( (len + 1023) / 1024 + 65536 ))" ] || die "insufficient userdata space (64 MiB reserve required)"
+    (umask 077; mkdir -p "${UPLOAD%/*}") || die "cannot create staging directory"
+    chmod 700 "${UPLOAD%/*}" || die "cannot secure staging directory"
+    trap 'clean_upload' EXIT
+    trap 'fail "upload interrupted"' HUP INT TERM
+    printf '0 %s\n' "$len" > "$PROG" || die "cannot record upload progress"
+    state upload local
+    timeout 900 head -c "$len" > "$UPLOAD" || fail "upload interrupted"
+    [ "$(stat -c %s "$UPLOAD")" = "$len" ] || fail "incomplete upload"
+    fsync "$UPLOAD" || fail "cannot flush upload"
+    free=$(df -Pk /media/data | awk 'NR==2 {print $4}')
+    case $free in ''|*[!0-9]*) fail "cannot determine userdata free space" ;; esac
+    [ "$free" -ge 65536 ] || fail "userdata reserve exhausted during upload"
+    rm -f "$PROG"
+    # The detached installer inherits our lock and owns cleanup thereafter.
+    # A failed preflight also cleans up in this process.
+    LIDAR_UPDATE_LOCKED=1 LIDAR_UPDATE_UPLOAD=1 install --file "$UPLOAD" --detach "$@"
+}
+
 install() {
 	ver= file= skip= detach=
 	while [ $# -gt 0 ]; do
@@ -152,6 +231,13 @@ install() {
 		# (a status call holds the lock for a moment to see whether it is free)
 		flock -n 8 || { sleep 1; flock -n 8; } || die "an update is already running"
 	fi
+    if [ "${LIDAR_UPDATE_UPLOAD:-}" = 1 ]; then
+        [ "$file" = "$UPLOAD" ] || die "invalid staging path"
+        trap 'clean_upload' EXIT
+        trap 'exit 1' HUP INT TERM
+    elif [ -z "$file" ] || [ "$file" != "$UPLOAD" ]; then
+        clean_upload || die "unsafe staging directory"
+    fi
 	# confirm decides first what the update before this boot came to
 	[ -e $CONFIRMED ] || die "the system is still starting: try again in a minute"
 	to=$(other)
@@ -164,8 +250,8 @@ install() {
 	b=$(blockers "$(holds)" $skip)
 	case $b in
 	*data*) die "no data partition: the settings would stay behind (lidar-data init --erase, then restart)" ;;
-	*fireos_copy*) die "system_$to holds Fire OS and lidar's copy of its files is not complete (lidar-fireos status)" ;;
-	*fireos_image*) die "system_$to holds Fire OS: download its image in the web interface first, or pass --skip-image-backup" ;;
+	*fireos_copy*) die "Overwriting system_$to would destroy the original source of the required Amazon Wi-Fi/Bluetooth firmware and speaker DSP tuning files. Preserve these files in persistent storage before overwriting Fire OS (lidar-fireos status). This safety check cannot be bypassed." ;;
+	*fireos_image*) die "This update permanently overwrites the original Amazon Fire OS partition (system_$to). Download its complete image, verify its integrity and store it on independent storage before proceeding. The original image may be required to recover hardware-specific files or restore Fire OS. Confirm the backup in the web interface. Use --skip-image-backup only if you have independently verified and archived the complete image." ;;
 	esac
 	[ -z "$file" ] || [ -f "$file" ] || die "no file $file"
 	[ -n "$file" ] || [ -z "$ver" ] || is_version "$ver" || die "not a release version: $ver"
@@ -176,8 +262,9 @@ install() {
 		[ -z "$file" ] || ver=local
 		state download "$ver"
 		# the lock goes along (descriptor 8), so there is no moment without it
-		LIDAR_UPDATE_LOCKED=1 setsid "$0" install "$@" < /dev/null > /dev/null 2>&1 &
-		exit 0
+        LIDAR_UPDATE_LOCKED=1 LIDAR_UPDATE_UPLOAD=${LIDAR_UPDATE_UPLOAD:-} setsid "$0" install "$@" < /dev/null > /dev/null 2>&1 &
+        [ "${LIDAR_UPDATE_UPLOAD:-}" != 1 ] || trap - EXIT
+        exit 0
 	fi
 	psz=$(($(cat "/sys/class/block/$(basename "$(readlink -f $dev)")/size") * 512))
 	rm -f $PROG
@@ -240,6 +327,7 @@ install() {
 confirm() {
 	exec 8> $LOCK
 	flock 8
+	clean_upload || log "unsafe upload directory"
 	s=$(slot)
 	[ -n "$s" ] || { : > $CONFIRMED; exit 0; }
 	if [ -r $REC/pending ]; then
@@ -268,9 +356,10 @@ case $1 in
 status) status ;;
 check) check ;;
 install) shift; install "$@" ;;
+upload) shift; upload "$@" ;;
 confirm) confirm ;;
 *)
-	sed -n '3,47p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '3,49p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 	;;
 esac

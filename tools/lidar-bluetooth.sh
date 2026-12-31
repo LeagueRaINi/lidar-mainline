@@ -295,6 +295,341 @@ daemon() {
 	done
 }
 
+
+# Outgoing Bluetooth audio: headphones, speakers and other A2DP sinks.
+
+headphone_mac() {
+	case $1 in
+	[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
+		return 0 ;;
+	esac
+	return 1
+}
+
+audio_kind() {
+	local info="$1" class minor major
+
+	class=$(printf '%s\n' "$info" |
+		awk '$1 == "Class:" { print $2; exit }')
+
+	case $class in
+	0x[0-9a-fA-F]*)
+		major=$(( (class >> 8) & 31 ))
+		minor=$(( (class >> 2) & 63 ))
+
+		if [ "$major" = 4 ]; then
+			case $minor in
+			1|2|6) echo headphones; return ;;
+			5|7) echo speaker; return ;;
+			8|10) echo audio; return ;;
+			esac
+		fi
+		;;
+	esac
+
+	case $(printf '%s\n' "$info" |
+		awk '$1 == "Icon:" { print $2; exit }') in
+	audio-headset|audio-headphones) echo headphones ;;
+	audio-speakers) echo speaker ;;
+	audio-card) echo audio ;;
+	*) echo bluetooth ;;
+	esac
+}
+
+audio_sink() {
+	printf '%s\n' "$1" |
+		grep -qi '0000110b-0000-1000-8000-00805f9b34fb'
+}
+
+audio_device_row() {
+	local mac="$1" info kind connected name
+
+	info=$(btctl info "$mac")
+	[ -n "$info" ] || return 1
+
+	kind=$(audio_kind "$info")
+	connected=no
+	printf '%s\n' "$info" |
+		grep -q 'Connected: yes' && connected=yes
+
+	name=$(printf '%s\n' "$info" |
+		sed -n 's/^[[:space:]]*Name: //p' |
+		tr '\t\r\n' ' ')
+
+	printf '%s\t%s\t%s\t%s\n' \
+		"$mac" "$connected" "$kind" "${name:-$mac}"
+}
+
+headphone_scan() {
+	timeout 15 bluetoothctl --timeout 12 scan bredr \
+		>/dev/null 2>&1
+
+	# Bonded devices belong in headphone_devices, not discovery.
+	# Normalize MAC addresses and suppress duplicate scan entries.
+	bonded=$(devices_of Bonded | tr '[:lower:]' '[:upper:]')
+	seen=" "
+
+	for mac in $(btctl devices |
+		awk '$1 == "Device" { print toupper($2) }'); do
+
+		headphone_mac "$mac" || continue
+
+		case "$seen" in
+		*" $mac "*) continue ;;
+		esac
+		seen="$seen$mac "
+
+		printf '%s\n' "$bonded" | grep -Fxq "$mac" && continue
+
+		info=$(btctl info "$mac")
+		kind=$(audio_kind "$info")
+
+		# Include known audio devices and unclassified candidates.
+		# A2DP Sink capability is verified after pairing.
+		case $kind in
+		headphones|speaker|audio) ;;
+		*)
+			icon=$(printf '%s\n' "$info" |
+				awk '$1 == "Icon:" { print $2; exit }')
+			[ -z "$icon" ] || audio_sink "$info" || continue
+			;;
+		esac
+
+		audio_device_row "$mac"
+	done
+}
+
+headphone_pair() {
+	local mac="$1"
+
+	headphone_mac "$mac" || return 2
+
+	[ -e /run/lidar-dsp/ready ] || {
+		echo "Bluetooth output requires DSP" >&2
+		return 1
+	}
+
+	if ! has "$mac" Bonded; then
+		local was_pairable=no pair_rc=0
+		local pair_log=/run/lidar-bt-pair.log
+
+		btctl show | grep -q 'Pairable: yes' && was_pairable=yes
+
+		if [ "$was_pairable" = no ]; then
+			if ! btctl pairable on >/dev/null 2>&1; then
+				echo "Cannot enable Bluetooth pairing" >&2
+				return 1
+			fi
+
+			trap 'btctl pairable off >/dev/null 2>&1 || :' EXIT
+			trap 'exit 1' INT TERM HUP
+		fi
+
+		log "pairing Bluetooth audio device: $mac"
+
+		(
+			umask 077
+			timeout 30 bluetoothctl --timeout 25 pair "$mac" \
+				>"$pair_log" 2>&1
+		) || pair_rc=$?
+
+		if [ "$was_pairable" = no ]; then
+			btctl pairable off >/dev/null 2>&1 || return 1
+			trap - EXIT INT TERM HUP
+		fi
+
+		log "Bluetooth pairing command returned: $pair_rc"
+
+		if ! has "$mac" Bonded; then
+			log "Bluetooth bonding failed: $mac"
+			cat "$pair_log" >&2
+			return 1
+		fi
+	fi
+
+	has "$mac" Bonded || {
+		echo "Bluetooth bonding failed" >&2
+		return 1
+	}
+
+	audio_sink "$(btctl info "$mac")" || {
+		echo "device has no A2DP sink profile" >&2
+		return 1
+	}
+
+	timeout 5 bluetoothctl trust "$mac" >/dev/null 2>&1
+	has "$mac" Trusted || return 1
+
+	lidar-feature set bluetooth headphones "$mac" \
+		>/dev/null || return 1
+
+	lidar-feature set speaker output bluetooth \
+		>/dev/null || return 1
+
+	log "selected Bluetooth audio output: $mac"
+}
+
+headphone_devices() {
+	for mac in $(devices_of Bonded); do
+		audio_sink "$(btctl info "$mac")" || continue
+		audio_device_row "$mac"
+	done
+}
+
+# Resolve the currently selected outgoing A2DP PCM.
+headphone_pcm() {
+	local mac selected dev
+	mac=$(printf '%s' "$1" | tr 'a-f' 'A-F')
+	headphone_mac "$mac" || return 1
+
+	[ "$(lidar-feature get speaker output)" = bluetooth ] ||
+		return 1
+
+	selected=$(lidar-feature get bluetooth headphones |
+		tr 'a-f' 'A-F')
+	[ "$selected" = "$mac" ] || return 1
+
+	dev=$(printf '%s' "$mac" | tr : _)
+
+	timeout 3 bluealsa-cli list-pcms 2>/dev/null |
+		awk -v suffix="/dev_$dev/a2dpsrc/sink" '
+			length($0) >= length(suffix) &&
+			substr($0, length($0)-length(suffix)+1) == suffix {
+				print
+				exit
+			}'
+}
+
+headphone_volume_status() {
+	local pcm info
+	pcm=$(headphone_pcm "$1") || return 1
+	[ -n "$pcm" ] || return 1
+	info=$(timeout 3 bluealsa-cli info "$pcm" 2>/dev/null) ||
+		return 1
+
+	printf '%s\n' "$info" | awk '
+		/^Volume: L:/ {
+			if ($3 ~ /^[0-9]+$/ &&
+			    $5 ~ /^[0-9]+$/ &&
+			    $3 <= 127 && $5 <= 127) {
+				l=$3; r=$5; volume=1
+			}
+		}
+		/^Muted: L:/ {
+			if ($3 ~ /^(true|false)$/ &&
+			    $5 ~ /^(true|false)$/) {
+				ml=$3; mr=$5; mute=1
+			}
+		}
+		END {
+			if (!volume || !mute) exit 1
+			printf "{\"left\":%d,\"right\":%d,\"muted_left\":%s,\"muted_right\":%s}\n",
+				l, r, ml, mr
+		}'
+}
+
+# Do not race the supervisor's pre-playback volume restoration.
+headphone_control_pcm() {
+    local mac
+    mac=$(printf '%s' "$1" | tr 'a-f' 'A-F')
+    [ -S /run/lidar-bt-output.sock ] &&
+        [ "$(cat /run/lidar-bt-output.status 2>/dev/null)" = "playing $mac" ] || return 1
+    headphone_pcm "$mac"
+}
+
+headphone_volume_set() (
+    exec 7>/run/lidar-bt-volume.lock
+    timeout 3 flock -x 7 || exit 1
+	local pcm v
+	v=$2
+	case $v in
+		0|[1-9]|[1-9][0-9]|1[01][0-9]|12[0-7]) ;;
+		*) return 1 ;;
+	esac
+
+	pcm=$(headphone_control_pcm "$1") || exit 1
+	[ -n "$pcm" ] || exit 1
+	timeout 3 bluealsa-cli volume "$pcm" "$v" "$v"
+)
+
+headphone_mute_set() (
+    exec 7>/run/lidar-bt-volume.lock
+    timeout 3 flock -x 7 || exit 1
+	local pcm v
+	v=$2
+	case $v in true|false) ;; *) return 1 ;; esac
+
+	pcm=$(headphone_control_pcm "$1") || exit 1
+	[ -n "$pcm" ] || exit 1
+	timeout 3 bluealsa-cli mute "$pcm" "$v" "$v"
+)
+
+usage() {
+	cat <<'LIDAR_BT_HELP'
+LIDAR Bluetooth audio management
+
+LIDAR supports both directions of Bluetooth audio:
+
+  A2DP sink:   phones and other sources play audio through LIDAR.
+  A2DP source: LIDAR plays audio through Bluetooth headphones or speakers.
+
+Incoming audio:
+  pair [stop]             Start or stop incoming device pairing mode.
+  devices                 List paired devices and connection state.
+  forget <MAC>            Remove a paired Bluetooth device.
+  media play|pause|next|previous [no-airplay]
+                          Control connected media players.
+
+Outgoing audio:
+  headphone-scan          Discover unpaired Bluetooth audio devices.
+  headphone-devices       List bonded Bluetooth audio output devices.
+  headphone-pair <MAC>    Pair and select an audio output device.
+  headphone-volume-status <MAC>
+                          Report headphone volume and mute state.
+  headphone-volume <MAC> <0-127>
+                          Set the Bluetooth device volume.
+  headphone-mute <MAC> <true|false>
+                          Set the Bluetooth device mute state.
+
+Output selection:
+  lidar-feature set bluetooth headphones <MAC>
+  lidar-feature set speaker output bluetooth
+  lidar-feature set speaker output speaker
+
+General:
+  status                  Show pairing and connection status.
+  help                    Display this help (-h, --help).
+
+Internal services (normally managed by init):
+  bluetoothd              Bluetooth protocol stack.
+  bluealsa                A2DP source and sink audio transport.
+  aplay                   Incoming Bluetooth audio playback.
+  daemon                  Pairing and incoming connection management.
+
+Pairing and reconnection:
+  Incoming pairing mode can also be started or stopped by holding
+  the action button for three seconds.
+
+  Selected outgoing Bluetooth audio devices are automatically
+  reconnected by lidar-bt-supervisor when available.
+
+  Bluetooth pairing keys and BlueALSA device settings are retained
+  in persistent storage across reboots and A/B firmware updates.
+
+Audio routing:
+  When Bluetooth output is selected, the internal speaker remains
+  silent if the Bluetooth connection is unavailable.
+
+  Press a physical volume button to return to the internal speaker
+  regardless of connection state. Press both volume buttons together
+  to reconnect the last available bonded audio output.
+
+  Bluetooth output requires the DSP and volume services.
+
+Usage: lidar-bluetooth <command> [arguments]
+LIDAR_BT_HELP
+}
+
 case $1 in
 bluetoothd)
 	# the driver loads in the background after Wi-Fi
@@ -331,11 +666,16 @@ bluetoothd)
 bluealsa)
 	wait_for 60 bluetoothd_up || { no_firmware; log "bluetoothd is not running"; sleep 10; exit 1; }
 	# Alpine's bluealsa keeps its per-phone state under /usr/var/lib
+	e=$(lidar-feature keep /var/lib/bluealsa 2>&1) || {
+		log "${e:-cannot keep /var/lib/bluealsa}"
+		sleep 60
+		exit 1
+	}
 	mkdir -p /var/lib/bluealsa /usr/var/lib
 	ln -sfn /var/lib/bluealsa /usr/var/lib/bluealsa
 	# --a2dp-volume: the phone's volume is not applied to the samples here
 	# by default (bluealsa-aplay decides, below)
-	bluealsa -p a2dp-sink -c aac --a2dp-volume 2>&1 | to_kmsg bluealsa
+	bluealsa -p a2dp-sink -p a2dp-source -c aac --a2dp-volume 2>&1 | to_kmsg bluealsa
 	;;
 aplay)
 	wait_for 60 bluealsa_up || { no_firmware; log "bluealsa is not running"; sleep 10; exit 1; }
@@ -345,6 +685,12 @@ aplay)
 	lidar-feature enabled volume || { v=software; log "no volume service: the phone's volume scales the audio"; }
 	bluealsa-aplay -D lidar_speaker --volume=$v 2>&1 | to_kmsg bluealsa-aplay
 	;;
+headphone-scan) headphone_scan ;;
+headphone-pair) headphone_pair "$2" ;;
+headphone-devices) headphone_devices ;;
+headphone-volume-status) headphone_volume_status "$2" ;;
+headphone-volume) headphone_volume_set "$2" "$3" ;;
+headphone-mute) headphone_mute_set "$2" "$3" ;;
 daemon) daemon ;;
 pair)
 	if [ ! -p $FIFO ] || ! pgrep -f 'lidar-bluetooth daemon' >/dev/null; then
@@ -383,8 +729,11 @@ forget)
 	esac
 	timeout 5 bluetoothctl remove "$2"
 	;;
+help|--help|-h)
+	usage
+	;;
 *)
-	sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//'
+	usage >&2
 	exit 2
 	;;
 esac

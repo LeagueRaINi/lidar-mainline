@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
 # Owner of the LED ring after boot. Base state as on stock: solid red while
-# the microphones are muted by the privacy button, off otherwise. Other
+# the microphones are muted by the privacy button, blue breathing for
+# Bluetooth output (half red if privacy is on), off otherwise. Other
 # programs send short overlays through /run/lidar-ring.fifo:
 #   volume <level> <muted 0|1> <max>   arc of white LEDs (dimmed to 15% while
 #                                      the speaker is muted), shown for
@@ -46,8 +47,12 @@ WAKE_HOLD=12	# listening: speech recognition ends or gives up before this
 THINK_STEPS=250	# thinking: pulse steps of PULSE s (Claude has 20 s at most)
 SPEAK_HOLD=60
 PULSE=0.1
+BT_TARGET=/run/lidar-bt-output.target
+BT_PULSE=0.1
 WHITE=96
 RED=160
+MUTE_R=32
+MUTE_G=12
 BLUE=160
 ORANGE_R=160	# busy: the arc's red and green
 ORANGE_G=56
@@ -126,16 +131,79 @@ scaled() { # value -> value * P / 100, at least 1 unless 0
 	echo $s
 }
 
-# The resting state: red while the mics are muted, else dark and the ring
-# free for lidar-viz (unless an overlay, pairing or busy arc goes on).
-# Claimed first in any case: lidar-viz then sees the hand-back and redraws
-# all LEDs.
+# Bluetooth routing: four-second breathing cycle, ambient-adjusted.
+# Use monotonic uptime rather than counting timeout events.
+bt_breathe() {
+    claim
+    read -r bt_up _ < /proc/uptime
+    bt_sec=${bt_up%.*}
+    bt_frac=${bt_up#*.}
+    bt_phase=$(( (bt_sec % 4) * 100 + 1$bt_frac - 100 ))
+    [ "$bt_phase" -le 200 ] || bt_phase=$((400 - bt_phase))
+    # Integer smoothstep: 13..102, zero slope at both ends.
+    bt_blue=$((13 + 89 * bt_phase * bt_phase * (600 - 2 * bt_phase) / 8000000))
+    bt_bucket=$((bt_sec / 2))
+    if [ "$bt_bucket" != "$bt_level_at" ]; then
+        level
+        bt_level_at=$bt_bucket
+    fi
+    bt_blue=$((bt_blue * P / 100))
+    [ "$bt_blue" -ge 1 ] || bt_blue=1
+    bt_red=$((RED * P / 100))
+    [ "$bt_red" -ge 1 ] || bt_red=1
+    i=1
+    while [ "$i" -le "$N" ]; do
+        if [ "$mic_muted" = 1 ] && [ "$i" -gt 6 ]; then
+            set_led "$i" "$bt_red" 0 0
+        else
+            set_led "$i" 0 0 "$bt_blue"
+        fi
+        i=$((i + 1))
+    done
+    bt_drawn=1
+}
+
+# Resting state; claim before drawing so lidar-viz sees the hand-back.
 base() {
-	claim
-	level
-	p_drawn=$P
-	if [ "$mic_muted" = 1 ]; then fill $(scaled $RED) 0 0; else fill 0 0 0; fi
-	[ "$mic_muted" = 1 ] || [ -n "$pairing$overlay$work" ] || release
+    claim
+    level
+    p_drawn=$P
+
+    if [ -e "$BT_TARGET" ] &&
+       { [ "$mic_muted" = 1 ] || [ -z "$pairing$work$overlay" ]; }; then
+        bt_level_at=
+        bt_breathe
+        return
+    fi
+    bt_drawn=0
+
+    if [ "$mic_muted" = 1 ]; then
+        if [ "$speaker_muted" = 1 ]; then
+            r=$(scaled $RED)
+            ar=$(scaled $MUTE_R)
+            ag=$(scaled $MUTE_G)
+
+            i=1
+            while [ "$i" -le "$N" ]; do
+                if [ "$i" -le 6 ]; then
+                    set_led "$i" "$ar" "$ag" 0
+                else
+                    set_led "$i" "$r" 0 0
+                fi
+                i=$((i + 1))
+            done
+        else
+            fill $(scaled $RED) 0 0
+        fi
+    elif [ "$speaker_muted" = 1 ]; then
+        fill $(scaled $MUTE_R) $(scaled $MUTE_G) 0
+    else
+        fill 0 0 0
+    fi
+
+    [ "$mic_muted" = 1 ] ||
+        [ "$speaker_muted" = 1 ] ||
+        [ -n "$pairing$overlay$work" ] || release
 }
 
 # The arc covers the level in brightness units: full LEDs, then one partly
@@ -166,6 +234,10 @@ volume() { # level muted max
 # (and when the colour changes), not at every step.
 spin() { # blue|orange
 	claim
+	if [ "$bt_drawn" = 1 ]; then
+		fill 0 0 0
+		bt_drawn=0
+	fi
 	if [ $pos = 0 ] || [ "$1" != "$spun" ]; then
 		spun=$1
 		level
@@ -194,18 +266,35 @@ wake_at() { # led
 	wake_draw 100
 }
 
-wake_draw() { # percent
-	g=$((wg * $1 / 100))
-	b=$((wb * $1 / 100))
-	i=1
-	while [ $i -le $N ]; do
-		case $(( (i - wake_led + N) % N )) in
-		0) set_led $i 0 $g $b ;;
-		1 | $((N - 1))) set_led $i 0 $((g / 5)) $((b / 5)) ;;
-		*) set_led $i 0 0 0 ;;
-		esac
-		i=$((i + 1))
-	done
+wake_draw() {
+    [ "$mic_muted" = 1 ] && return
+
+    g=$((wg * $1 / 100))
+    b=$((wb * $1 / 100))
+
+    ar=0
+    ag=0
+
+    if [ "$speaker_muted" = 1 ]; then
+        ar=$(scaled $MUTE_R)
+        ag=$(scaled $MUTE_G)
+    fi
+
+    i=1
+    while [ "$i" -le "$N" ]; do
+        case $(( (i - wake_led + N) % N )) in
+            0)
+                set_led "$i" 0 "$g" "$b"
+                ;;
+            1 | $((N - 1)))
+                set_led "$i" 0 $((g / 5)) $((b / 5))
+                ;;
+            *)
+                set_led "$i" "$ar" "$ag" 0
+                ;;
+        esac
+        i=$((i + 1))
+    done
 }
 
 flash() { # two blue flashes: paired
@@ -243,11 +332,22 @@ daemon() {
 	# Overlays sent in the meantime are stale: show none of them.
 	while read -t 0.05 _ <&3; do :; done
 	mic_muted=0
+
+    speaker_muted=0
+
+    if [ -r /run/lidar-volume.state ]; then
+        read -r vl vm vmax < /run/lidar-volume.state
+        if [ "$vm" = 1 ] || [ "$vl" = 0 ]; then
+            speaker_muted=1
+        fi
+    fi
 	overlay=
 	pairing=
 	pos=0
 	work=		# reasons for the busy arc, space-separated
 	p_drawn=100
+	bt_drawn=0
+	bt_level_at=
 	als_setup
 	mic_watch &
 	trap 'trap "" TERM; kill 0; exit' INT TERM
@@ -261,10 +361,45 @@ daemon() {
 		esac
 		[ -n "$pairing" ] && [ -z "$overlay" ] && [ "$mic_muted" != 1 ] && t=$SPIN
 		[ -z "$pairing" ] && [ -n "$work" ] && [ -z "$overlay" ] && [ "$mic_muted" != 1 ] && t=$BUSY_SPIN
+		if [ -z "$overlay" ] &&
+		   { [ "$mic_muted" = 1 ] || [ -z "$pairing$work" ]; } &&
+		   { [ -e "$BT_TARGET" ] || [ "$bt_drawn" = 1 ]; }; then
+			t=$BT_PULSE
+		fi
 		if read -t $t cmd a b c <&3; then
 			case $cmd in
 			mic) mic_muted=$a; overlay=; pos=0; base ;;	# privacy state wins at once
-			volume) volume "$a" "$b" "$c"; overlay=1 ;;
+            speaker)
+                case $a in
+                    0|1) speaker_muted=$a ;;
+                    *) continue ;;
+                esac
+
+                if [ "$mic_muted" = 1 ]; then
+                    overlay=
+                    base
+                else
+                    case $overlay in
+                        wake|speak)
+                            wake_draw 100
+                            ;;
+                        think)
+                            d=$((step - 6))
+                            [ "$d" -lt 0 ] && d=$((-d))
+                            wake_draw $((30 + d * 70 / 6))
+                            ;;
+                        '')
+                            [ -n "$pairing$work" ] || base
+                            ;;
+                    esac
+                fi
+                ;;
+            volume)
+                if [ "$mic_muted" != 1 ]; then
+                    volume "$a" "$b" "$c"
+                    overlay=1
+                fi
+                ;;
 			wake)
 				case $a in
 				[1-9] | 1[0-2]) [ "$mic_muted" = 1 ] || { wake_at "$a"; overlay=wake; } ;;
@@ -305,7 +440,11 @@ daemon() {
 			spin blue
 		elif [ -n "$work" ] && [ "$mic_muted" != 1 ]; then
 			spin orange
-		elif [ "$mic_muted" = 1 ]; then
+		elif [ -e "$BT_TARGET" ]; then
+			bt_breathe
+		elif [ "$bt_drawn" = 1 ]; then
+			base
+		elif [ "$mic_muted" = 1 ] || [ "$speaker_muted" = 1 ]; then
 			# follow the room light in steps that do not flicker; the end
 			# values are clamped, so reaching them cannot flicker either
 			level

@@ -62,8 +62,10 @@ telnet extra 0 root shell without authentication on port 23 of the USB network
 zigbee extra 0 Zigbee coordinator: zigbeed on the multi-PAN EFR32 radio, EZSP over TCP port 6638 for Home Assistant (ZHA); runs alongside thread
 thread extra 0 Thread border router: otbr-agent on the multi-PAN EFR32 radio, REST API on port 8081 for Home Assistant; runs alongside zigbee
 visualizer extra 0 sound display on the LED ring: spectrum or level of whatever the speaker plays, below the displays of the ring service
+homeassistant extra 0 Home Assistant voice satellite: native ESPHome API using the local microphones and wake word
 assistant extra 0 voice assistant: timers, alarms, volume, music, time, date and the weather (English or German), spoken after the wake word and answered aloud with a local Piper voice (needs the voice service and a speech model from lidar-models; recognition and voice keep about 370 MB of RAM), or as text on /run/lidar-assistant.fifo. Needs the volume service; alarms and the time need the clock from the network (wifi), the weather also the place in the assistant settings
 voice extra 0 wake word: listens for "Hey Jarvis" with the beamformer on the seven microphones (lidar-wake), shows the direction on the LED ring and plays a chime; about one CPU core. Silent while the mics are muted
+sendspin extra 0 Music Assistant Sendspin network audio player with Home Assistant voice ducking
 airplay extra 0 AirPlay receiver: iPhones, iPads and Macs on the Wi-Fi network play on the speaker (Shairport Sync, AirPlay 2 compatible, announced over mDNS on Wi-Fi only); the sender volume is the system volume, up to its cap. Starting to play pauses Bluetooth phones and the song library; aux and later sounds mix in. Needs the wifi service
 '
 
@@ -78,7 +80,8 @@ airplay extra 0 AirPlay receiver: iPhones, iPads and Macs on the Wi-Fi network p
 # tz (a POSIX TZ rule such as CET-1CEST,M3.5.0,M10.5.0/3), latitude or
 # longitude (decimal degrees, -90 to 90 or -180 to 180, up to 6 decimals).
 SETTINGS='
-telnet listen usb usb|any usb: accept connections on usb0 only; any: on every interface, Wi-Fi included
+
+system hostname lidar hostname System network hostname (DNS label); applies on next boot
 wifi country - CC regulatory domain (ISO 3166 code), set with "iw reg set" after the driver loads
 wifi ssid - ssid Wi-Fi network to join at boot (WPA2-Personal, needs passphrase); unset: no Wi-Fi connection
 wifi passphrase - passphrase passphrase of that network, kept in plain text in lidar.conf (readable by root only)
@@ -86,17 +89,22 @@ zigbee listen usb usb|any usb: accept the coordinator connection on usb0 only; a
 thread infra wlan0 wlan0|usb0 network Home Assistant is on: the border router routes between it and the Thread network and advertises there; wlan0 needs the wifi service
 thread listen usb usb|any usb: REST API (no authentication) on usb0 only; any: on every interface, Wi-Fi included
 bluetooth name lidar label name phones show for the Echo
+bluetooth headphones - mac Bluetooth headphone address; applies at once
 bluetooth pair_seconds 120 30-600 how long the Echo stays visible and pairable after the action button was held 3 s
 bluetooth sound on on|off on: soft sounds while pairing mode runs, a chime when a phone pairs or connects, a falling tone when the mode ends without one
+sendspin name lidar label Name advertised to Music Assistant; applies after restart
+sendspin ducking on on|off Reduce music volume during voice interactions
+sendspin ducking_db 20 0-40 Music attenuation during voice interactions in dB
 airplay name lidar label name iPhones and Macs show for the Echo as an AirPlay speaker, without any % sign; applies at once (AirPlay restarts)
 visualizer style level spectrum|level level: arc from LED 1 down both sides, green to red, with a peak mark, longer with louder music and a higher volume; spectrum: 7 bands mirrored, bass at LED 1, treble opposite, red to violet
 aux mode auto auto|tv auto: plays when music arrives at the jack (opens after 300 ms, plays 0.3 s behind, stops after 10 s of silence); tv: plays the jack all the time with the least delay (about 26 ms, about 76 ms with the speaker tuning) for a TV, so speech stays in sync with the picture; applies at once
 speaker channel stereo stereo|left|right what the speaker plays of stereo sound (aux, Bluetooth, music, system sounds): stereo: both channels mixed, as it has one speaker; left or right: only that channel, for two Echos as a stereo pair. The jack output always gets both; applies at once
-speaker output speaker speaker|jack where the sound goes: speaker, or jack: the 3.5 mm jack as line output (the speaker is then silent and the line input off: they share the converter and the jack); applies at once
+speaker output speaker speaker|jack|bluetooth where the sound goes: speaker, or jack: the 3.5 mm jack as line output (the speaker is then silent and the line input off: they share the converter and the jack); applies at once
 webui listen usb usb|any usb: accept web connections on usb0 only; any: on every interface, Wi-Fi included
 webui storage_mb 256 64-512 RAM for uploaded songs in MB (about 11 minutes per 128 MB), cleared on reboot
 volume max_attenuation 0 0-60 cap: full volume is this many dB below the codec 0 dB (0 = Amazon maximum)
 volume initial 30 0-100 volume at boot, percent of the range up to the cap
+volume restore_last on on|off Restore the last volume and mute state at startup
 volume ring on on|off on: show volume changes on the LED ring (needs the ring service), as stock does
 volume sound on on|off on: a short tone at the new level when the volume buttons change it, as stock does
 volume keepalive on on|off on: speaker output stays open, as stock (no clicks, sounds start at once, faint hiss); off: opens per sound
@@ -111,12 +119,15 @@ webui auth off off|wifi|all login for the web interface: off: none; wifi: asked 
 webui auth_kind - pin|password what the login is, for the page to ask for the right thing: pin (digits only, at least 6) or password (at least 10 characters)
 webui auth_hash - crypt sha512-crypt hash of the PIN or password of the web interface (cryptpw -m sha512), never shown; without it there is no login, whatever auth says
 webui fireos_image_saved no no|yes yes: the owner confirmed in the setup that the full Fire OS image (system_a) was downloaded and saved
+homeassistant name lidar label device name advertised to Home Assistant
+homeassistant port 6053 1024-65535 ESPHome native API TCP port
 voice wake_word hey_jarvis hey_jarvis word the voice assistant listens for (hey_jarvis is the only one for now)
 voice language en en|de language the voice assistant understands and speaks: en English, de German
 voice timezone UTC0 tz time zone of alarms and the time, as a POSIX TZ string: CET-1CEST,M3.5.0,M10.5.0/3 Central Europe, GMT0BST,M3.5.0/1,M10.5.0 UK, EST5EDT,M3.2.0,M11.1.0 US Eastern
 voice ring_volume 30 0-100 volume an alarm or timer rings at, at least, in percent; the speaker is unmuted for it. 0: volume and mute stay as they are
 voice voice_de thorsten thorsten|eva_k German voice: thorsten (natural, slower) or eva_k (smaller, about twice as fast); installed by lidar-models
 voice sensitivity medium low|medium|high how readily the wake word triggers: low misses more, high triggers more often by mistake
+voice mic_gain 0 -12|-11|-10|-9|-8|-7|-6|-5|-4|-3|-2|-1|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18 microphone gain adjustment in dB
 voice api_key - secret Claude API key of the voice assistant, kept in plain text in lidar.conf (readable by root only) and never shown
 assistant latitude - latitude latitude of the place the weather is for, in decimal degrees (north positive); the web interface finds it by name. Sent to Open-Meteo (rounded to about 1 km) only when the assistant is asked about the weather
 assistant longitude - longitude longitude of that place, in decimal degrees (east positive)
@@ -239,6 +250,18 @@ need_setting() { # feature key; sets DEF and ALLOWED
 
 valid() { # allowed value
 	case $1 in
+	hostname)
+		case $2 in
+		'' | -* | *- | *[!A-Za-z0-9-]*) return 1 ;;
+		esac
+		[ ${#2} -le 63 ] && return 0
+		;;
+	mac)
+		case $2 in
+		[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
+			return 0 ;;
+		esac
+		;;
 	CC)
 		case $2 in [A-Z][A-Z]) return 0 ;; esac
 		;;
@@ -308,8 +331,8 @@ setting_value() { # feature key default allowed -> value in effect
 is_live() { # feature key
 	case $1.$2 in
 	dsp.* | visualizer.style | aux.mode | speaker.* | ring.min_brightness | \
-	volume.sound | volume.ring | bluetooth.sound | bluetooth.pair_seconds | airplay.name | \
-	wifi.ssid | wifi.passphrase | voice.api_key | webui.auth* | webui.setup_done | \
+	volume.sound | volume.ring | bluetooth.sound | bluetooth.pair_seconds | bluetooth.headphones | airplay.name | \
+	wifi.ssid | wifi.passphrase | voice.mic_gain | voice.api_key | webui.auth* | webui.setup_done | \
 	webui.fireos_image_saved | assistant.*) return 0 ;;
 	esac
 	return 1
@@ -318,6 +341,16 @@ is_live() { # feature key
 # The speaker settings are controls of the sound card: set at boot (init,
 # after the card's UCM boot sequence) and at every change. lidar-dsp and
 # the codec follow the controls at once.
+# Bluetooth selection is independent of transport availability.
+# An empty target still requests silence, until headphones are selected.
+apply_headphones() {
+	local target=/run/lidar-bt-output.target
+	local mac
+	mac=$(lidar-feature get bluetooth headphones)
+	printf '%s\n' "$mac" > "$target.$$" &&
+		mv "$target.$$" "$target"
+}
+
 apply_speaker() { # key
 	need_setting speaker "$1"
 	case $1.$(setting_value speaker "$1" "$DEF" "$ALLOWED") in
@@ -326,8 +359,15 @@ apply_speaker() { # key
 	channel.right) set -- 'Speaker Channel' Right ;;
 	output.speaker) set -- 'Output Route' Speaker ;;
 	output.jack) set -- 'Output Route' 'Line Out' ;;
+	output.bluetooth)
+		apply_headphones || return 1
+		amixer -q -c amazonlidar cset name='Output Route' Speaker >/dev/null 2>&1
+		return $? ;;
+	*) return 1 ;;
 	esac
-	amixer -q -c amazonlidar cset name="$1" "$2" >/dev/null 2>&1
+	amixer -q -c amazonlidar cset name="$1" "$2" >/dev/null 2>&1 || return 1
+	[ "$1" != 'Output Route' ] || rm -f /run/lidar-bt-output.target
+	return 0
 }
 
 # -> "", or a note on when the change applies
@@ -337,6 +377,10 @@ nudge() { # feature key
 	visualizer.style) killall lidar-viz 2>/dev/null ;;	# init starts it again, with the new style
 	aux.mode) killall lidar-aux 2>/dev/null || echo " (applies when the aux service runs)" ;;	# as lidar-viz
 	airplay.name) killall shairport-sync 2>/dev/null || echo " (applies when AirPlay runs)" ;;	# init starts it again, with the new name
+	bluetooth.headphones)
+		if [ "$(lidar-feature get speaker output)" = bluetooth ]; then
+			apply_headphones
+		fi ;;
 	speaker.*) apply_speaker "$2" || echo " (not applied: the sound card did not take it)" ;;
 	wifi.ssid | wifi.passphrase) echo " (applies when Wi-Fi next starts: lidar-wifi restart, or the web interface does it)" ;;
 	*) is_live "$1" "$2" || echo " (takes effect on next boot)" ;;
@@ -397,11 +441,22 @@ set)
 		crypt) echo "invalid hash for $2 $3 (allowed: sha512-crypt, as cryptpw -m sha512 prints it)" >&2 ;;
 		tz) echo "invalid time zone '$val' for $2 $3 (allowed: a POSIX TZ rule such as CET-1CEST,M3.5.0,M10.5.0/3 or UTC0, not a zone name)" >&2 ;;
 		ssid) echo "invalid value '$val' for $2 $3 (allowed: 1-32 bytes, no control characters)" >&2 ;;
+		hostname) echo "invalid hostname (1-63 ASCII letters, digits or hyphens; no leading or trailing hyphen)" >&2 ;;
 		label) echo "invalid value '$val' for $2 $3 (allowed: 1-48 bytes, no control characters)" >&2 ;;
 		*) echo "invalid value '$val' for $2 $3 (allowed: $ALLOWED)" >&2 ;;
 		esac
 		exit 2
 	}
+	if [ "$2.$3" = speaker.output ] && [ "$val" = bluetooth ]; then
+		if [ ! -e /run/lidar-dsp/ready ]; then
+			echo "Bluetooth output requires the running DSP service" >&2
+			exit 1
+		fi
+		if ! lidar-feature enabled bluetooth; then
+			echo "Bluetooth service must be enabled" >&2
+			exit 1
+		fi
+	fi
 	shown=$val
 	case $ALLOWED in passphrase | secret | crypt) shown='(set)' ;; esac
 	conf_put "$2.$3" "$val" || exit 1
