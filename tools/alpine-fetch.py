@@ -97,7 +97,7 @@ def read_lock():
 
 
 def update(names):
-    listing = fetch(f"{MIRROR}/latest-stable/releases/aarch64/latest-releases.yaml").decode()
+    listing = fetch(f"{MIRROR}/v3.24/releases/aarch64/latest-releases.yaml").decode()
     ver = re.search(r"alpine-minirootfs-(\S+)-aarch64\.tar\.gz", listing).group(1)
     branch = branch_of(ver)
     rootfs = fetch(f"{MIRROR}/{branch}/releases/aarch64/alpine-minirootfs-{ver}-aarch64.tar.gz")

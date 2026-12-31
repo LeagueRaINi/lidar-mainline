@@ -15,6 +15,7 @@
 # services, settings, logs, files, the Fire OS image, updates, the data
 # partition and its backup, the speech models, reboot) is "admin" and only
 # answered for clients on the USB network, even with "webui listen any".
+# An explicitly started private loopback CGI copy also permits administration.
 # Secrets (Wi-Fi passphrase, API key) go in only: no request returns them,
 # but for the owner's backup of settings and data (data_export).
 #
@@ -74,7 +75,23 @@ usb_client() {
 	[ $USB = yes ]
 }
 
-admin() { usb_client || fail "only over the USB network"; }
+# Only the private, root-owned webadmin CGI copy has a nonzero port.
+# Neither HTTP headers nor inherited environment select this context.
+SSH_ADMIN_PORT=0
+ssh_admin_client() {
+    [ "$SSH_ADMIN_PORT" != 0 ] || return 1
+    local peer
+    peer=${REMOTE_ADDR#[}; peer=${peer%]}; peer=${peer#::ffff:}
+    [ "$peer" = 127.0.0.1 ] &&
+        [ "$HTTP_HOST" = "127.0.0.1:$SSH_ADMIN_PORT" ]
+}
+admin_client() { usb_client || ssh_admin_client; }
+admin() { admin_client || fail "only over the USB network or SSH administration listener"; }
+
+# Household audio management requires authentication, not administration.
+audio_user() {
+	session_ok || fail "Bluetooth management requires login"
+}
 
 # JSON string body: backslash and quote escaped, control characters dropped
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\000-\037'; }
@@ -102,6 +119,21 @@ player() { # the player's own state file, or stopped
 		echo '{"state": "stopped", "id": null, "title": null, "elapsed": 0, "duration": 0}'
 	fi
 }
+
+# Read the heartbeat and JSON from the same atomic snapshot.
+sendspin_playback() (
+    if [ -r /run/lidar-sendspin.playback ] &&
+        read -r stamp && IFS= read -r body; then
+        case $stamp in ''|*[!0-9]*) echo null; exit ;; esac
+        if awk -v stamp="$stamp" 'NR == 1 {
+            age = $1 * 1000 - stamp; exit !(age >= -100 && age <= 5000)
+        }' /proc/uptime && [ -n "$body" ]; then
+            printf '%s\n' "$body"
+            exit
+        fi
+    fi
+    echo null
+) 2>/dev/null < /run/lidar-sendspin.playback
 
 send() { # command -> player
 	[ -p $FIFO ] || fail "player not running"
@@ -187,8 +219,10 @@ stats() {
 	if [ -r /run/lidar-volume.state ]; then
 		read -r level mute vmax < /run/lidar-volume.state
 		m=false; [ "$mute" = 1 ] && m=true
-		[ "${vmax:-0}" -gt 0 ] && vol=$(awk -v l="$level" -v v="$vmax" -v m=$m 'BEGIN {
-			printf "{\"percent\": %d, \"muted\": %s, \"db\": %.1f}", (l * 100 + v / 2) / v, m, (l - 127) / 2 }')
+        route=codec; [ ! -e /run/lidar-bt-output.target ] || route=bluetooth
+		[ "${vmax:-0}" -gt 0 ] && vol=$(awk -v l="$level" -v v="$vmax" -v m=$m -v route="$route" 'BEGIN {
+            db = route == "bluetooth" ? "null" : sprintf("%.1f", (l - 127) / 2)
+			printf "{\"percent\": %d, \"muted\": %s, \"db\": %s}", (l * 100 + v / 2) / v, m, db }')
 	fi
 	printf ' "volume": %s,\n' "$vol"
 	mic=false
@@ -216,6 +250,7 @@ stats() {
 	rdv /sys/class/net/usb0/statistics/rx_bytes; rx=$v
 	rdv /sys/class/net/usb0/statistics/tx_bytes; tx=$v
 	printf ' "net": {"rx_bytes": %s, "tx_bytes": %s},\n' "$rx" "$tx"
+	printf ' "sendspin": %s,\n' "$(sendspin_playback || echo null)"
 	printf ' "player": %s}\n' "$(player)"
 }
 
@@ -301,6 +336,40 @@ bt_json() {
 		/^[[:space:]]+name / { sub(/^[[:space:]]+name /, ""); name = $0 }
 		END { printf "{\"present\": true, \"powered\": %s, \"address\": \"%s\", \"name\": \"%s\", \"speaker\": %s, \"pairing\": %s}",
 			pw ? "true" : "false", addr, name, sp, pm }'
+}
+
+# Outgoing Bluetooth audio devices.
+bt_audio_devices() {
+	lidar-bluetooth "$1" 2>/dev/null | jesc | awk -F '\t' '
+		BEGIN { printf "{\"devices\": [" }
+		NF >= 4 {
+			n = $0
+			sub(/^[^\t]*\t[^\t]*\t[^\t]*\t/, "", n)
+			gsub(/\t/, " ", n)
+			printf "%s{\"address\":\"%s\",\"connected\":%s,\"kind\":\"%s\",\"name\":\"%s\"}",
+				c++ ? "," : "", $1,
+				$2 == "yes" ? "true" : "false", $3, n
+		}
+		END { print "]}" }'
+}
+
+bt_headphone_status() {
+	local selected output volume
+	selected=$(lidar-feature get bluetooth headphones)
+	output=$(lidar-feature get speaker output)
+	volume=null
+
+	if [ "$output" = bluetooth ]; then
+		volume=$(lidar-bluetooth headphone-volume-status \
+			"$selected" 2>/dev/null) || volume=null
+		[ -n "$volume" ] || volume=null
+	fi
+
+	printf '{"selected": %s, "output": %s, "state": %s, "volume": %s}\n' \
+		"$(printf '%s\n' "$selected" | jtext)" \
+		"$(printf '%s\n' "$output" | jtext)" \
+		"$(cat /run/lidar-bt-output.status 2>/dev/null | jtext)" \
+		"$volume"
 }
 
 # Phones paired with the speaker (lidar-bluetooth devices: address,
@@ -448,7 +517,7 @@ set_setting() {
 # has. "listen" is for the page's warning about a PIN on Wi-Fi.
 setup_state() {
 	d=false; [ "$(lidar-feature get webui setup_done 2>/dev/null)" = yes ] && d=true
-	u=false; usb_client && u=true
+	u=false; admin_client && u=true
 	k=null; [ $scope = off ] || k="\"$(lidar-feature get webui auth_kind 2>/dev/null)\""
 	n=false; need_login && n=true
 	l=false; session_ok && l=true
@@ -772,6 +841,18 @@ update_install() {
 	ok
 }
 
+update_upload() {
+    body_len 2147483647
+    [ "$len" -gt 0 ] || fail "empty upload"
+    s=; case $QUERY_STRING in *'&skip_image'*) s=--skip-image-backup ;; esac
+    # Preserve CGI stdin explicitly: command substitution must read the body.
+    out=$(lidar-update upload "$len" $s 2>&1 <&0) || {
+        out=${out##*lidar-update: }
+        fail "$(esc "${out:-firmware upload failed}")"
+    }
+    ok
+}
+
 # Formats userdata for lidar (lidar-data init --erase), which erases what
 # Fire OS kept there: only as data_init=erase, after the page asked
 data_init() {
@@ -836,7 +917,7 @@ auth_load() { # -> $scope (off, wifi, all) and $ahash
 need_login() { # is the login asked of this client?
 	case $scope in
 	all) return 0 ;;
-	wifi) ! usb_client ;;
+	wifi) ! admin_client ;;
 	*) return 1 ;;
 	esac
 }
@@ -916,7 +997,7 @@ cred_check() {
 	case $fa in '' | *[!0-9A-Fa-f.:]*) fa=other ;; esac
 	fa=$AUTH/fail/$fa
 	locked "$fa"; w=$wait
-	usb_client || { locked $AUTH/fail/all; [ $wait -le $w ] || w=$wait; }
+	admin_client || { locked $AUTH/fail/all; [ $wait -le $w ] || w=$wait; }
 	[ $w = 0 ] || deny "too many failed attempts" $w
 	salt=${ahash#\$6\$}; salt=${salt%%\$*}
 	h=$(printf '%s\n' "$1" | cryptpw -m sha512 -P 0 -S "$salt" 2>/dev/null)
@@ -925,7 +1006,7 @@ cred_check() {
 		return 0
 	fi
 	strike "$fa" 5; w=$wait
-	usb_client || { strike $AUTH/fail/all 20; [ $wait -le $w ] || w=$wait; }
+	admin_client || { strike $AUTH/fail/all 20; [ $wait -le $w ] || w=$wait; }
 	deny "wrong PIN or password" $w
 }
 
@@ -999,6 +1080,9 @@ auth_set() {
 
 # the server is reached by its address, never by a name: a.b.c.d[:port] or
 # [IPv6][:port]
+if [ "$SSH_ADMIN_PORT" != 0 ]; then
+    ssh_admin_client || fail "bad administration client or host"
+fi
 case $HTTP_HOST in
 \[*) h=${HTTP_HOST#[}; h=${h%%]*} ;;
 *) h=${HTTP_HOST%:*}; case $h in *[!0-9.]*) h= ;; esac ;;
@@ -1031,8 +1115,11 @@ case $key in file | fireos_export | fireos_image | data_export | login | logout 
 
 case $key in
 stats | player | songs | services | network | setup) ;;
-wifi_scan | bt_scan | bt_devices | log | procs | system | settings | pending | ls | file | fireos | fireos_export | fireos_image | update | data_export | voice_key | voice | models) admin ;;
-upload | wifi_connect | set | fireos_import | data_import | login | auth_set | assistant_say)
+bt_scan | bt_devices | bt_headphone_scan | bt_headphones | bt_headphone_status)
+	audio_user ;;
+
+wifi_scan | log | procs | system | settings | pending | ls | file | fireos | fireos_export | fireos_image | update | data_export | voice_key | voice | models) admin ;;
+upload | update_upload | wifi_connect | set | fireos_import | data_import | login | auth_set | assistant_say)
 	[ "$REQUEST_METHOD" = POST ] && [ "$CONTENT_TYPE" = application/octet-stream ] ||
 		fail "$key needs POST with application/octet-stream"
 	case $key in upload | login) ;; *) admin ;; esac
@@ -1040,7 +1127,9 @@ upload | wifi_connect | set | fireos_import | data_import | login | auth_set | a
 *)
 	[ "$REQUEST_METHOD" = POST ] && [ "$CONTENT_TYPE" = application/json ] ||
 		fail "commands need POST with application/json"
-	case $key in wifi_forget | bt_power | bt_pair | bt_forget | enable | disable | unset | reboot | voice_key_test | update_check | update_install | data_init | models_install) admin ;; esac
+	case $key in
+	bt_pair | bt_forget | bt_headphone_pair | bt_headphone_speaker | bt_headphone_volume | bt_headphone_mute) audio_user ;;
+	wifi_forget | bt_power | enable | disable | unset | reboot | voice_key_test | update_check | update_install | data_init | models_install) admin ;; esac
 	;;
 esac
 
@@ -1052,6 +1141,12 @@ services) services ;;
 upload) upload ;;
 play) valid_id "$val" && [ -e $LIB/$val.wav ] || fail "no such song"; send play "$val" ;;
 pause | resume | stop | next | prev) send "$key" ;;
+sendspin)
+    case $val in play|pause) ;; *) fail "bad Sendspin command" ;; esac
+    /usr/bin/lidar-sendspin --command "$val" >/dev/null 2>&1 ||
+        fail "Sendspin control unavailable"
+    ok
+    ;;
 seek)
 	case $val in '' | *[!0-9.]* | ?????????*) fail "bad position" ;; esac
 	send seek "$val"
@@ -1100,6 +1195,43 @@ bt_power)
 	;;
 bt_scan) bt_scan ;;
 bt_devices) bt_devices ;;
+bt_headphone_scan) bt_audio_devices headphone-scan ;;
+bt_headphones) bt_audio_devices headphone-devices ;;
+bt_headphone_status) bt_headphone_status ;;
+bt_headphone_pair)
+	case $val in
+	[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) ;;
+	*) fail "bad address" ;;
+	esac
+	lidar-bluetooth headphone-pair "$val" >/dev/null 2>&1 ||
+		fail "cannot pair or select Bluetooth audio device"
+	ok
+	;;
+bt_headphone_volume | bt_headphone_mute)
+	# Value is MAC,setting. Backend validates both fields and
+	# confirms that the MAC is still the selected output.
+	case $val in
+		*,*) ;;
+		*) fail "bad Bluetooth audio control" ;;
+	esac
+
+	mac=${val%%,*}
+	value=${val#*,}
+
+	case $key in
+		bt_headphone_volume) action=headphone-volume ;;
+		bt_headphone_mute) action=headphone-mute ;;
+	esac
+
+	lidar-bluetooth "$action" "$mac" "$value" >/dev/null 2>&1 ||
+		fail "Bluetooth audio control unavailable"
+	ok
+	;;
+bt_headphone_speaker)
+	lidar-feature set speaker output speaker >/dev/null 2>&1 ||
+		fail "cannot select speaker"
+	ok
+	;;
 bt_pair)
 	case $val in '') a= ;; stop) a=stop ;; *) fail "bad pairing command" ;; esac
 	lidar-bluetooth pair $a >/dev/null 2>&1 || fail "Bluetooth speaker not running (service bluetooth)"
@@ -1138,6 +1270,7 @@ fireos_image) fireos_image ;;
 update) update_status ;;
 update_check) update_check ;;
 update_install) update_install ;;
+update_upload) update_upload ;;
 data_init) data_init ;;
 data_export) data_export ;;
 data_import) data_import ;;

@@ -1,3 +1,5 @@
+#include <sys/stat.h>
+#include <chrono>
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * lidar-voice: the voice of whoever speaks to the Echo, from its seven
@@ -647,15 +649,52 @@ void on_signal(int) { quit = 1; }
 
 }  // namespace
 
+
+// Read persistent microphone gain through the native configuration API.
+static bool read_mic_gain(double &gain)
+{
+    FILE *f = popen(
+        "lidar-feature get voice mic_gain 2>/dev/null", "r");
+
+    if (!f)
+        return false;
+
+    char buf[64] = {};
+    bool ok = fgets(buf, sizeof(buf), f) != nullptr;
+
+    int status = pclose(f);
+
+    if (!ok || status != 0)
+        return false;
+
+    char *end = nullptr;
+    double value = strtod(buf, &end);
+
+    if (end == buf)
+        return false;
+
+    while (*end == ' ' || *end == '\t' ||
+           *end == '\n' || *end == '\r')
+        ++end;
+
+    if (*end != '\0' || !std::isfinite(value) ||
+        value < -12 || value > 18)
+        return false;
+
+    gain = value;
+    return true;
+}
+
 int main(int argc, char **argv)
 {
 	const char *mic_dev = "lidar_mic8", *ref_dev = "lidar_ref";
 	std::string state = "/run/lidar-voice.json", mode = "beam";
-	double radius_mm = 32, wng_db = -5;
+	double radius_mm = 32, wng_db = -5, mic_gain_db = 0;
 	int fixed_beam = -1, ns_level = 1, centre = 1, opt;
 	bool agc = false, verbose = false;
+    bool live_gain = false;
 
-	while ((opt = getopt(argc, argv, "m:R:r:b:o:n:gw:c:s:v")) != -1) {
+	while ((opt = getopt(argc, argv, "m:R:r:b:o:n:gG:Lw:c:s:v")) != -1) {
 		switch (opt) {
 		case 'm': mic_dev = optarg; break;
 		case 'R': ref_dev = optarg; break;
@@ -664,13 +703,25 @@ int main(int argc, char **argv)
 		case 'o': mode = optarg; break;
 		case 'n': ns_level = atoi(optarg); break;
 		case 'g': agc = true; break;
+        case 'L': live_gain = true; break;
+        case 'G': {
+            char *end = nullptr;
+            mic_gain_db = strtod(optarg, &end);
+            if (end == optarg || *end != '\0' ||
+                !std::isfinite(mic_gain_db) ||
+                mic_gain_db < -12 || mic_gain_db > 18) {
+                fprintf(stderr, "lidar-voice: invalid microphone gain\n");
+                return 2;
+            }
+            break;
+        }
 		case 'w': wng_db = atof(optarg); break;
 		case 'c': centre = atoi(optarg); break;
 		case 's': state = optarg; break;
 		case 'v': verbose = true; break;
 		default:
 			fprintf(stderr, "usage: lidar-voice [-m mic] [-R reference] [-r radius-mm] [-b beam|-1] "
-					"[-o beam|mix|centre] [-c 0|1] [-n 0-3] [-g] [-w wng-dB] [-s state] [-v]\n");
+					"[-o beam|mix|centre] [-c 0|1] [-n 0-3] [-g] [-G mic-gain-dB] [-L] [-w wng-dB] [-s state] [-v]\n");
 			return 2;
 		}
 	}
@@ -712,10 +763,32 @@ int main(int argc, char **argv)
 	if (ns_level > 0)
 		out_cfg.noise_suppression.level =
 			static_cast<webrtc::AudioProcessing::Config::NoiseSuppression::Level>(ns_level - 1);
-	out_cfg.gain_controller2.enabled = agc;
+	if (live_gain)
+        read_mic_gain(mic_gain_db);
+
+    out_cfg.gain_controller2.enabled =
+        agc || live_gain || mic_gain_db > 0;
 	out_cfg.gain_controller2.adaptive_digital.enabled = agc;
+
+    out_cfg.gain_controller2.fixed_digital.gain_db =
+        static_cast<float>(std::max(0.0, mic_gain_db));
+
+    float mic_attenuation = static_cast<float>(
+        std::pow(10.0, std::min(0.0, mic_gain_db) / 20.0));
+
+    fprintf(stderr,
+            "lidar-voice: microphone gain %+.1f dB, AGC2 %s\n",
+            mic_gain_db, agc ? "adaptive" : "fixed/disabled");
+
 	rtc::scoped_refptr<webrtc::AudioProcessing> post = webrtc::AudioProcessingBuilder().Create();
 	post->ApplyConfig(out_cfg);
+
+    using GainClock = std::chrono::steady_clock;
+    auto next_gain_poll = GainClock::now();
+
+    struct stat gain_config_stat {};
+    bool gain_config_known = false;
+
 
 	const webrtc::StreamConfig mics_cfg(kRate, nm), mono_cfg(kRate, 1);
 	std::vector<int32_t> mic_buf(kInFrames * kMicChannels);
@@ -884,12 +957,59 @@ int main(int argc, char **argv)
 		while (static_cast<int>(outq.size()) >= kFrames) {
 			std::copy_n(outq.begin(), kFrames, clean.begin());
 			outq.erase(outq.begin(), outq.begin() + kFrames);
-			if (post->ProcessStream(clean_ptr, mono_cfg, mono_cfg, clean_ptr) != 0 && !apm_err) {
+
+            if (live_gain && GainClock::now() >= next_gain_poll) {
+                next_gain_poll = GainClock::now() +
+                    std::chrono::seconds(1);
+
+                struct stat st {};
+
+                if (stat("/etc/lidar.conf", &st) == 0 &&
+                    (!gain_config_known ||
+                     st.st_ino != gain_config_stat.st_ino ||
+                     st.st_size != gain_config_stat.st_size ||
+                     st.st_mtim.tv_sec != gain_config_stat.st_mtim.tv_sec ||
+                     st.st_mtim.tv_nsec != gain_config_stat.st_mtim.tv_nsec)) {
+
+                    double requested = mic_gain_db;
+
+                    if (read_mic_gain(requested)) {
+                        bool applied = true;
+
+                        if (requested != mic_gain_db) {
+                            applied = post->PostRuntimeSetting(
+                                webrtc::AudioProcessing::RuntimeSetting::
+                                    CreateCaptureFixedPostGain(
+                                        static_cast<float>(
+                                            std::max(0.0, requested))));
+
+                            if (applied) {
+                                mic_gain_db = requested;
+
+                                mic_attenuation = static_cast<float>(
+                                    std::pow(10.0,
+                                        std::min(0.0, requested) / 20.0));
+
+                                fprintf(stderr,
+                                    "lidar-voice: microphone gain now %+.1f dB\n",
+                                    mic_gain_db);
+                            }
+                        }
+
+                        if (applied) {
+                            gain_config_stat = st;
+                            gain_config_known = true;
+                        }
+                    }
+                }
+            }
+
+            if (post->ProcessStream(clean_ptr, mono_cfg, mono_cfg, clean_ptr) != 0 && !apm_err) {
 				fprintf(stderr, "lidar-voice: noise suppression rejected the audio\n");
 				apm_err = true;
 			}
 			for (int i = 0; i < kFrames; i++) {
-				out[i] = static_cast<int16_t>(std::clamp(clean[i], -1.0f, 1.0f) * 32767.0f);
+				out[i] = static_cast<int16_t>(std::clamp(clean[i] * mic_attenuation, -1.0f, 1.0f) * 32767.0f);
 				out_pow += clean[i] * clean[i];
 			}
 			if (!write_all(out.data(), out.size()))

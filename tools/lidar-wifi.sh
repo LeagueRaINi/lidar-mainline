@@ -73,7 +73,7 @@ start() {
 		return 1
 	fi
 	# in the background at once: -b alone waits ~9 s first
-	udhcpc -b -i $IF -p $DHCP_PID > /dev/kmsg 2>&1 &
+	udhcpc -b -i $IF -p $DHCP_PID -x "hostname:$(hostname)" > /dev/kmsg 2>&1 &
 	log "joining the configured network"
 }
 

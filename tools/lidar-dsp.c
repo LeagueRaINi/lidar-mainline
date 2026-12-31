@@ -48,6 +48,8 @@
 #include <sched.h>
 #include <signal.h>
 #include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 #define RATE		48000
@@ -989,6 +991,35 @@ static float approach(float v, float to)
 	return v < to ? fminf(v + OUT_FADE, to) : fmaxf(v - OUT_FADE, to);
 }
 
+/*
+ * Bluetooth output receives plain stereo before speaker volume,
+ * equalization, channel mixing and crossover.
+ * BlueALSA owns the independent Bluetooth volume and mute.
+ * Never let the Bluetooth transport block the codec clock.
+ */
+#define BT_TARGET "/run/lidar-bt-output.target"
+#define BT_SOCKET "/run/lidar-bt-output.sock"
+
+static int bt_fd = -1;
+static int bt_selected;
+static short bt_samples[2 * FRAME];
+
+static const struct sockaddr_un bt_addr = {
+	.sun_family = AF_UNIX,
+	.sun_path = BT_SOCKET,
+};
+
+static void bt_send(void)
+{
+	if (bt_fd < 0)
+		return;
+
+	(void)sendto(bt_fd, bt_samples, sizeof(bt_samples),
+		     MSG_DONTWAIT | MSG_NOSIGNAL,
+		     (const struct sockaddr *)&bt_addr,
+		     sizeof(bt_addr));
+}
+
 /* in/out: FRAME stereo float samples, interleaved */
 static void chain_run(float *io)
 {
@@ -1000,6 +1031,12 @@ static void chain_run(float *io)
 		gain += k * (gain_target - gain);
 		l[n] = pl[n] = io[2 * n] * gain;
 		r[n] = pr[n] = io[2 * n + 1] * gain;
+		if (bt_selected) {
+			bt_samples[2 * n] =
+				lrintf(clampd(io[2 * n], -1, 0.99997) * 32767.0f);
+			bt_samples[2 * n + 1] =
+				lrintf(clampd(io[2 * n + 1], -1, 0.99997) * 32767.0f);
+		}
 	}
 	if (fir.enabled)
 		fir_run(&fir, l, r);
@@ -1163,6 +1200,10 @@ static int run_live(const char *cap, const char *play, const char *volfile,
 		sleep(1);
 	}
 	route_open(play);
+	bt_fd = socket(AF_UNIX,
+		       SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+	if (bt_fd < 0)
+		fprintf(stderr, "lidar-dsp: Bluetooth socket unavailable\n");
 	mlockall(MCL_CURRENT | MCL_FUTURE);
 	if (sched_setscheduler(0, SCHED_FIFO, &sp) < 0)
 		fprintf(stderr, "lidar-dsp: no SCHED_FIFO\n");
@@ -1211,7 +1252,13 @@ restart:
 			reload = 0;
 			user_read();
 		}
+		bt_selected = access(BT_TARGET, F_OK) == 0;
 		chain_run(buf);
+		if (bt_selected) {
+			bt_send();
+			/* Keep the codec clock running, but output silence. */
+			memset(buf, 0, sizeof(buf));
+		}
 		if (fmt == SND_PCM_FORMAT_S32_LE)
 			for (int i = 0; i < 2 * FRAME; i++)
 				o32[i] = lrintf(buf[i] * 2147483392.0f);
@@ -1245,6 +1292,8 @@ restart:
 		}
 	}
 	announce(ready, 0);
+	if (bt_fd >= 0)
+		close(bt_fd);
 	snd_pcm_close(in);
 	snd_pcm_close(out);
 	if (ctl)

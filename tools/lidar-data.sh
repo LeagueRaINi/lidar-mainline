@@ -29,7 +29,8 @@
 #        lidar-data export [file]    settings and data as a tar archive
 #                                    (stdout without a file); holds the
 #                                    secrets in lidar.conf. Without the speech
-#                                    models, which lidar-models fetches again
+#                                    models, which lidar-models fetches again,
+#                                    and device-specific SSH credentials
 #        lidar-data import <tar>     a backup made by export; replaces the
 #                                    settings and each data directory the
 #                                    backup holds on the next boot. Needs the
@@ -150,12 +151,12 @@ init() {
 	echo "lidar-data: data partition created; settings and data move there on the next boot"
 }
 
-# etc/lidar.conf and var/lib/<name> without the speech models
+# etc/lidar.conf and var/lib/<name>, excluding speech models and SSH credentials
 members() { # root
 	[ ! -f "$1/etc/lidar.conf" ] || echo etc/lidar.conf
 	for d in "$1"/var/lib/*; do
 		[ -d "$d" ] || continue
-		case ${d##*/} in lidar-models) ;; *) echo "var/lib/${d##*/}" ;; esac
+		case ${d##*/} in lidar-models|lidar-ssh|lidar-sendspin) ;; *) echo "var/lib/${d##*/}" ;; esac
 	done
 }
 
@@ -188,6 +189,7 @@ import_tar() { # tar file
 		*..* | /* | *//* | */./* | */.) exit 1 ;;
 		'' | etc/ | etc/lidar.conf | var/ | var/lib/) ;;
 		var/lib/lidar-models | var/lib/lidar-models/*) exit 1 ;;
+		var/lib/lidar-ssh | var/lib/lidar-ssh/* | var/lib/lidar-sendspin | var/lib/lidar-sendspin/*) exit 1 ;;
 		var/lib/?*) ;;
 		*) exit 1 ;;
 		esac

@@ -28,6 +28,7 @@ STATE=/run/lidar-wake.json
 LISTENING=/run/lidar-wake.listening
 TTS=/run/lidar-tts.fifo
 PCM=/run/lidar-stt.pcm
+HA_PCM=/run/lidar-ha.pcm
 CHIME=/run/lidar-wake.wav
 CODEC=amazonlidar
 KEEP=20		# lines in $EVENTS
@@ -151,7 +152,7 @@ daemon() {
 	# the detector's cutoff: the model's own (0.97) unless asked otherwise
 	case $(lidar-feature get voice sensitivity 2>/dev/null) in
 	low) cutoff='-t 0.99' ;;
-	high) cutoff='-t 0.9' ;;
+	high) cutoff='-t 0.8' ;;
 	*) cutoff= ;;
 	esac
 	# The pipeline runs in the background: a shell waiting for a foreground
@@ -159,8 +160,17 @@ daemon() {
 	trap 'trap "" TERM; kill 0; exit' INT TERM
 	# Speech recognition beside the wake word, in a loop of its own: its
 	# model takes half a minute to load and outlives pipeline restarts.
+	ha=
+	if lidar-feature enabled homeassistant &&
+           [ -x /usr/bin/lidar-ha ]; then
+        [ -p "$HA_PCM" ] || {
+            rm -f "$HA_PCM"
+            mkfifo -m 600 "$HA_PCM"
+        }
+		ha=1
+	fi
 	stt=
-	if [ -x /usr/bin/lidar-stt ] && lidar-feature enabled assistant; then
+	if [ -z "$ha" ] && [ -x /usr/bin/lidar-stt ] && lidar-feature enabled assistant; then
 		stt=1
 		[ -p $PCM ] || { rm -f $PCM; mkfifo -m 600 $PCM; }
 		(
@@ -176,10 +186,12 @@ daemon() {
 		read -r t0 _ < /proc/uptime
 		# $cutoff unquoted: two words or none. Only the pipeline is waited
 		# for: a bare wait would also wait for the lidar-stt loop.
-		if [ -n "$stt" ]; then
-			lidar-voice 2>/dev/null | lidar-tee $PCM | lidar-wakeword $cutoff 2>/dev/null
+		if [ -n "$ha" ]; then
+			lidar-voice -g -L 2>/dev/null | lidar-tee $HA_PCM | lidar-wakeword $cutoff 2>/dev/null
+		elif [ -n "$stt" ]; then
+			lidar-voice -g -L 2>/dev/null | lidar-tee $PCM | lidar-wakeword $cutoff 2>/dev/null
 		else
-			lidar-voice 2>/dev/null | lidar-wakeword $cutoff 2>/dev/null
+			lidar-voice -g -L 2>/dev/null | lidar-wakeword $cutoff 2>/dev/null
 		fi | while read -r w _ _ t; do
 				[ "$w" = wake ] && on_wake "$t"
 			done &

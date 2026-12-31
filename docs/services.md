@@ -96,7 +96,6 @@ runs: setting a value and back again leaves nothing to reboot for.
 
 ```sh
 lidar-feature settings [feature]          # values in effect, defaults, allowed
-lidar-feature get telnet listen           # prints the value in effect
 lidar-feature set wifi country DE         # takes effect on the next boot
 lidar-feature set voice api_key < keyfile # no value: the first line of standard input
 lidar-feature unset wifi country          # back to the default
@@ -105,7 +104,6 @@ lidar-feature pending                     # what still waits for a reboot
 
 | Setting | Default | Allowed | What it does |
 |---|---|---|---|
-| `telnet listen` | `usb` | `usb`, `any` | `usb`: only connections arriving on `usb0` are accepted. `any`: every interface, so the passwordless root shell is open to the Wi-Fi network too |
 | `wifi country` | unset | two capital letters | regulatory domain, requested with `iw reg set` once the WLAN driver is loaded. Unset leaves the driver's and firmware's default |
 | `wifi ssid` | unset | 1-32 bytes | Wi-Fi network (WPA2-Personal) to join at boot, with `wifi passphrase`; the address comes from DHCP (`udhcpc`) |
 | `wifi passphrase` | unset | 8-63 printable ASCII characters | passphrase of that network. Stored in plain text in `lidar.conf`, which only root can read; `lidar-feature settings` shows it as `(set)` |

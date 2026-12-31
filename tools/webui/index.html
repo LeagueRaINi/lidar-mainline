@@ -757,6 +757,77 @@ body:has(#data-card[data-status]) :is(#data-restore-need, #data-restore) { displ
   body::before, body::after { left: 244px; }
 }
 body.login::before, body.login::after { left: 0; height: 560px; }
+
+input.port-input {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+input.port-input::-webkit-inner-spin-button,
+input.port-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+
+/* Bluetooth volume control layout */
+.bt-hp-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+#bt-hp-volume {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+#bt-hp-mute {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+#bt-hp-paired > li,
+#bt-hp-found > li {
+  align-items: center;
+}
+
+#bt-hp-paired > li > button,
+#bt-hp-found > li > button {
+  align-self: center;
+}
+
+
+/* Bluetooth volume control layout */
+.bt-hp-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+#bt-hp-volume {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+#bt-hp-mute {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+#bt-hp-paired > li,
+#bt-hp-found > li {
+  align-items: center;
+}
+
+#bt-hp-paired > li > button,
+#bt-hp-found > li > button {
+  align-self: center;
+}
+
 </style>
 </head>
 <body>
@@ -767,6 +838,19 @@ body.login::before, body.login::after { left: 0; height: 560px; }
   <symbol id="i-voice" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
   <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6" stroke-width="3.4" stroke-linecap="butt" stroke-dasharray="2.9 1.08"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M5.8 13a9 9 0 0 1 12.4 0M9 16.4a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="19.6" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-bt-headphones" viewBox="0 0 24 24">
+    <path d="M3 14v-3a9 9 0 0 1 18 0v3M3 13h4v8H5a2 2 0 0 1-2-2zM21 13h-4v8h2a2 2 0 0 0 2-2z"/>
+  </symbol>
+  <symbol id="i-bt-speaker" viewBox="0 0 24 24">
+    <rect x="5" y="2" width="14" height="20" rx="2"/>
+    <circle cx="12" cy="7" r="1.5"/>
+    <circle cx="12" cy="15" r="4"/>
+  </symbol>
+  <symbol id="i-bt-audio" viewBox="0 0 24 24">
+    <rect x="2" y="7" width="20" height="12" rx="2"/>
+    <circle cx="17" cy="13" r="3"/>
+    <path d="M5 11h6M5 15h4"/>
+  </symbol>
   <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.5V3l5 4.500-10 9"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11.500 12 4l8.5 7.5M6 9.500V20h12V9.500M10 20v-5.500h4V20"/></symbol>
   <symbol id="i-security" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.500c0 4.600-3.100 8-7.500 9.500-4.400-1.500-7.500-4.900-7.500-9.500V6zM9 12l2.200 2.200L15 10.500"/></symbol>
@@ -871,7 +955,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
   <span data-i18n="com.pending">Some changes take effect after a reboot.</span>
   <button id="pending-reboot" data-admin data-i18n="com.rebootNow">Reboot now</button>
 </div>
-<p class="callout info" id="guest" hidden data-i18n="com.guest">Over Wi-Fi you see the speaker and play music. To change settings, connect the Echo to a computer with the USB cable and open its USB address there: <span class="mono">http://169.254.7.2/</span></p>
+<p class="callout info" id="guest" hidden data-i18n="com.guest">Over Wi-Fi you can play music and, when logged in, manage Bluetooth devices. To change system settings, connect the Echo to a computer with the USB cable and open its USB address there: <span class="mono">http://169.254.7.2/</span></p>
 
 <section id="view-guest" hidden>
   <div class="vh"><div><p class="eyebrow" id="guest-eyebrow"></p><h2 id="guest-title"></h2></div></div>
@@ -970,8 +1054,19 @@ body.login::before, body.login::after { left: 0; height: 560px; }
           <span class="vol-pct">–</span>
         </div>
         <div class="note vol-info">–</div>
-        <ul class="rows" data-rows="volume.max_attenuation volume.initial volume.sound volume.keepalive svc:volume"></ul>
+        <ul class="rows" data-rows="volume.max_attenuation volume.initial volume.restore_last volume.sound volume.keepalive svc:volume"></ul>
         <p class="note" data-i18n="snd.ringNote">Whether volume changes show on the ring is set under <a href="#ring">Light ring</a>.</p>
+      </div>
+
+      <div class="card" data-optional>
+        <div class="ch">
+          <h3 class="ct">
+            <svg class="i ico" aria-hidden="true"><use href="#i-cast"/></svg>
+            <span data-i18n="feature.sendspin">Sendspin</span>
+          </h3>
+          <span class="hsw" data-switch="sendspin"></span>
+        </div>
+        <ul class="rows" data-rows="sendspin.name sendspin.ducking sendspin.ducking_db"></ul>
       </div>
       <div class="card" data-more="sound" hidden>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
@@ -1003,7 +1098,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
     <div class="col">
       <div class="card">
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sparkle"/></svg><span data-i18n="vc.assistant">Assistant</span></h3>
-        <ul class="rows" data-rows="svc:assistant svc:voice voice.wake_word voice.sensitivity voice.language voice.voice_de"></ul>
+        <ul class="rows" data-rows="svc:assistant svc:voice voice.wake_word voice.sensitivity voice.mic_gain voice.language voice.voice_de"></ul>
         <div class="model" id="vc-model" hidden>
           <div class="ch"><h4 data-i18n="md.title">Speech model</h4><span class="pill" id="vc-model-state">–</span></div>
           <p class="muted" id="vc-model-text"></p>
@@ -1082,6 +1177,16 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-globe"/></svg><span data-i18n="vc.timeAlarms">Time zone and alarm volume</span></h3>
         <ul class="rows" data-rows="voice.timezone voice.ring_volume"></ul>
       </div>
+
+      <div class="card" data-optional>
+        <div class="ch">
+          <h3 class="ct">
+            <span data-i18n="feature.homeassistant">Home Assistant</span>
+          </h3>
+          <span class="hsw" data-switch="homeassistant"></span>
+        </div>
+        <ul class="rows" data-rows="homeassistant.name homeassistant.port"></ul>
+      </div>
       <div class="card" data-more="voice" hidden>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
@@ -1130,6 +1235,10 @@ body.login::before, body.login::after { left: 0; height: 560px; }
     <div class="card wide" data-optional>
       <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sliders"/></svg><span data-i18n="wf.radio">Wi-Fi radio</span></h3><span class="hsw" data-switch="wifi"></span></div>
       <ul class="rows" data-rows="wifi.country"></ul>
+    </div>
+    <div class="card wide">
+      <h3 class="ct"><span data-i18n="system.identity">Network identity</span></h3>
+      <ul class="rows" data-rows="system.hostname"></ul>
     </div>
     <div class="col">
       <div class="card first">
@@ -1186,7 +1295,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
           <dt data-i18n="bt.addr">Address</dt><dd id="bt-addr">–</dd>
           <dt data-i18n="bt.speaker">Speaker</dt><dd id="bt-speaker">–</dd>
         </dl>
-        <div class="ch sub"><h4 data-i18n="bt.paired">Paired phones</h4><button id="bt-pair" disabled data-admin data-i18n="bt.pairing">Pairing mode</button></div>
+        <div class="ch sub"><h4 data-i18n="bt.paired">Paired phones</h4><button id="bt-pair" disabled data-i18n="bt.pairing">Pairing mode</button></div>
         <ul class="rows wrap" id="bt-paired"></ul>
         <p class="note" data-i18n="bt.note">Pairing mode: also by holding the action button 3 s. Paired phones connect by themselves; the Echo never connects to them. The switch turns the radio off until the next start.</p>
       </div>
@@ -1196,13 +1305,49 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-sliders"/></svg><span data-i18n="feature.bluetooth">Bluetooth speaker</span></h3><span class="hsw" data-switch="bluetooth"></span></div>
         <ul class="rows" data-rows="name:device bluetooth.pair_seconds bluetooth.sound"></ul>
       </div>
+      <div class="card">
+        <div class="ch">
+          <h3 class="ct">
+            <svg class="i ico" aria-hidden="true">
+              <use id="bt-hp-icon" href="#i-bt-headphones"/>
+            </svg>
+            <span data-i18n="bt.headphones">Bluetooth Headphones &amp; Speakers</span>
+          </h3>
+          <button id="bt-hp-scan" disabled data-i18n="com.scan">Scan</button>
+        </div>
+        <dl class="kv">
+          <dt data-i18n="speaker.output">Output</dt>
+          <dd id="bt-hp-output">–</dd>
+          <dt data-i18n="bt.hpSelected">Selected device</dt>
+          <dd id="bt-hp-selected">–</dd>
+          <dt data-i18n="bt.hpState">Connection</dt>
+          <dd id="bt-hp-state">–</dd>
+        </dl>
+        <div class="ch">
+          <label for="bt-hp-volume" data-i18n="bt.hpVolume">Bluetooth volume</label>
+          <span class="num" id="bt-hp-volume-value">–</span>
+        </div>
+        <div class="bt-hp-volume-row">
+          <div class="bt-hp-volume-row">
+          <input id="bt-hp-volume" class="bt-hp-vol" type="range"
+          min="0" max="127" step="1" value="0"
+          aria-label="Bluetooth volume"
+          data-i18n-aria="bt.hpVolume" disabled>
+          <button id="bt-hp-mute" disabled data-i18n="bt.hpMute">Mute</button>
+        </div>
+        </div>
+        <ul class="rows wrap" id="bt-hp-paired"></ul>
+        <ul class="rows wrap" id="bt-hp-found"></ul>
+        <button id="bt-hp-speaker" disabled data-i18n="bt.hpSpeaker">Use internal speaker</button>
+        <p class="note" data-i18n="bt.hpNote">Put your Bluetooth audio device into pairing mode and scan. The internal speaker remains silent if the device disconnects.</p>
+      </div>
       <div class="card" data-more="bluetooth" hidden>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
         <ul class="rows"></ul>
       </div>
     </div>
     <div class="card wide">
-      <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-radar"/></svg><span data-i18n="bt.nearby">Nearby devices</span></h3><button id="bt-scan" disabled data-admin data-i18n="com.scan">Scan</button></div>
+      <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-radar"/></svg><span data-i18n="bt.nearby">Nearby devices</span></h3><button id="bt-scan" disabled data-i18n="com.scan">Scan</button></div>
       <ul class="rows wrap split" id="bt-list"></ul>
       <p class="muted" data-i18n="bt.nearbyNote">A look at what the radio hears, to check that it works.</p>
     </div>
@@ -1260,8 +1405,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
       </div>
       <div class="card" data-optional>
         <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-debug"/></svg>Telnet</h3><span class="hsw" data-switch="telnet"></span></div>
-        <p class="muted" data-i18n="sec.telnetNote">A root shell on port 23 without any password, for development. Leave it off unless you need a shell.</p>
-        <ul class="rows" data-rows="telnet.listen"></ul>
+        <p class="muted" data-i18n="sec.telnetNote">A root recovery shell on port 23, accessible only through the USB network. Leave it off unless needed.</p>
       </div>
       <div class="card" data-more="security" hidden>
         <h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-dots"/></svg><span data-i18n="com.advanced">Advanced</span></h3>
@@ -1313,15 +1457,17 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <p class="callout" id="upd-error" role="alert" hidden></p>
         <p class="callout" id="upd-fireos" hidden></p>
         <ul class="rows" id="upd-todo"></ul>
-        <label class="check" id="upd-skip-row" hidden><input type="checkbox" id="upd-skip"> <span data-i18n="upd.skipImage">Continue without having saved the Fire OS image</span></label>
+        <label class="check" id="upd-skip-row" hidden><input type="checkbox" id="upd-skip"> <span data-i18n="upd.skipImage">I have independently verified and archived the original Fire OS image.</span></label>
         <label class="check" id="upd-nobackup-row"><input type="checkbox" id="upd-nobackup"> <span data-i18n="upd.noBackup">Continue without a backup</span></label>
+        <div class="bar"><button id="upd-upload" data-admin data-i18n="upd.upload">Upload local firmware (.ext4)</button><input id="upd-file" type="file" accept=".ext4" hidden></div>
         <div class="bar"><button class="pri" id="upd-install"></button><span class="muted" id="upd-why" role="status"></span></div>
         <p class="note" data-i18n="upd.installNote">The update downloads about 256 MB over Wi-Fi and goes next to the running system, which stays as it is, as do your settings and data. It takes a few minutes.</p>
       </div>
       <div id="upd-run" hidden>
         <p id="upd-run-text" role="status"></p>
         <div class="meter" id="upd-meter"><div id="upd-bar"></div></div>
-        <p class="note" data-i18n="upd.runNote">Keep the Echo powered. You can leave this page; the update carries on.</p>
+        <p class="note" id="upd-upload-note" data-i18n="upd.uploadNote" hidden>Keep this page open until the upload finishes.</p>
+        <p class="note" id="upd-run-note" data-i18n="upd.runNote">Keep the Echo powered. You can leave this page; the update carries on.</p>
       </div>
       <div id="upd-ready" hidden>
         <p class="callout info"><span id="upd-ready-text"></span><button class="pri" id="upd-restart" data-admin data-i18n="com.rebootNow">Reboot now</button></p>
@@ -1369,7 +1515,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
     <div class="col">
       <div class="card" id="fireos-card">
         <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="fo.files">Fire OS files</span></h3><span class="pill" id="fireos-state">–</span></div>
-        <p class="muted" data-i18n="fo.note">The Wi-Fi firmware and the speaker tuning, which lidar may not ship: it keeps its own copy, so a wiped Fire OS does not matter. Download a backup all the same: if Fire OS and the copy are both gone, only the backup brings the files back.</p>
+        <p class="muted" data-i18n="fo.note">LIDAR keeps a persistent copy of the original Amazon Wi-Fi and Bluetooth firmware and speaker tuning files. These are required for correct hardware operation. Download a separate backup to your computer and keep it even after a successful update.</p>
         <dl class="kv" id="fireos-sum"></dl>
         <details class="more"><summary id="fireos-show"></summary><ul class="rows" id="fireos-files"></ul></details>
         <div class="bar">
@@ -1381,9 +1527,9 @@ body.login::before, body.login::after { left: 0; height: 560px; }
       </div>
       <div class="card" id="fireos-image-box" hidden>
         <div class="ch"><h3 class="ct"><svg class="i ico" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="fo.image">Fire OS image</span></h3><span class="muted" id="fireos-image-size"></span></div>
-        <p class="muted" data-i18n="fo.imageNote">A complete, compressed copy of the original system, for you to keep: the only way back to Fire OS once its place is used for something else. It takes several minutes; nothing on the Echo changes. The image is private: never share or publish it.</p>
+        <p class="muted" data-i18n="fo.imageNote">A complete compressed backup of the original Amazon system. An update that replaces Fire OS permanently overwrites system_a. Verify this backup and keep it on independent storage. It may be needed to recover original hardware-specific files or restore Fire OS. Never share or publish this private image.</p>
         <div class="bar"><a class="btn" id="fireos-image-get" data-admin href="cgi-bin/api?fireos_image" download="fireos-system_a.img.gz"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span data-i18n="fo.imageGet">Download image</span></a></div>
-        <label class="check"><input type="checkbox" id="fireos-image-saved"> <span data-i18n="wz.imageSaved">I saved the file fireos-system_a.img.gz and will keep it private</span></label>
+        <label class="check"><input type="checkbox" id="fireos-image-saved"> <span data-i18n="wz.imageSaved">I have saved and verified the complete original system image on independent storage and will keep it private.</span></label>
       </div>
     </div>
   </div>
@@ -1530,13 +1676,13 @@ body.login::before, body.login::after { left: 0; height: 560px; }
         <button id="wz-fireos-pick" data-i18n="fo.restoreFiles">Restore the files…</button>
         <button id="wz-fireos-export" data-i18n="fo.exportFiles">Back up the files</button>
       </div>
-      <p class="note" data-i18n="wz.fireosNote">Download a backup to your computer: if Fire OS is erased and this copy is lost too, only the backup brings the files back. Restored files take effect after a reboot.</p>
+      <p class="note" data-i18n="wz.fireosNote">Download a separate backup of these files to your computer. They are required for Wi-Fi, Bluetooth and correct speaker operation after Fire OS is overwritten. Keep this backup even after a successful update. Restored files take effect after a restart.</p>
       <details class="more"><summary data-i18n="com.advanced">Advanced</summary><p class="note" data-i18n="wz.fireosShell">The backup is the tar file that <span class="mono">lidar-fireos export</span> makes in a shell on the Echo.</p></details>
     </div>
 
     <div class="wz-step" data-step="image" hidden>
       <div class="ch flat"><h3 data-i18n="fo.image">Fire OS image</h3><span class="pill" id="wz-image-state">–</span></div>
-      <p data-i18n="wz.imageText">The original system still sits untouched on the Echo. Download a complete copy and keep it in a safe place: once its place is put to other use, this file is the only way back to the original system.</p>
+      <p data-i18n="wz.imageText">The original Amazon system is still present on this Echo. An update that replaces Fire OS will permanently overwrite it. Download a complete image, verify it and keep it on independent storage before proceeding.</p>
       <p class="muted" id="wz-image-none" hidden data-i18n="wz.imageNone">No Fire OS was found on system_a: there is nothing to download.</p>
       <div id="wz-image-have" class="wz-step">
         <p class="callout" data-i18n="wz.imagePrivate">The image is private: it holds software licensed for this one device and data specific to it. Never share or publish it.</p>
@@ -1544,7 +1690,7 @@ body.login::before, body.login::after { left: 0; height: 560px; }
           <a class="btn pri" id="wz-image-get" href="cgi-bin/api?fireos_image" download="fireos-system_a.img.gz"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span data-i18n="fo.imageGet">Download image</span></a>
           <span class="muted" id="wz-image-size"></span>
         </div>
-        <label class="check"><input type="checkbox" id="wz-image-saved"> <span data-i18n="wz.imageSaved">I saved the file fireos-system_a.img.gz and will keep it private</span></label>
+        <label class="check"><input type="checkbox" id="wz-image-saved"> <span data-i18n="wz.imageSaved">I have saved and verified the complete original system image on independent storage and will keep it private.</span></label>
         <p class="note" data-i18n="wz.imageNote">Nothing on the Echo changes. The download is compressed, takes several minutes and shows no total size; wait until the browser reports it complete.</p>
         <details class="more"><summary data-i18n="com.advanced">Advanced</summary><p class="note" data-i18n="wz.imageShell">The image is the partition system_a. <span class="mono">gzip -t fireos-system_a.img.gz</span> on the computer checks the file.</p></details>
       </div>
@@ -1777,6 +1923,7 @@ const STRINGS = {
     'ago.now': 'just now', 'ago.s': '{0} s ago', 'ago.min': '{0} min ago', 'ago.h': '{0} h ago',
     'wait.min': '{0} min', 'wait.s': '{0} s',
     'ov.muted': 'Muted', 'ov.live': 'Live',
+    'pl.sendspinWaiting': 'Waiting for audio', 'pl.sendspinControl': 'Control playback in the Sendspin sender',
     'pl.playing': 'Playing', 'pl.paused': 'Paused', 'pl.stopped': 'Stopped', 'pl.pause': 'Pause',
     'pl.pick': 'Pick a song from the library', 'pl.idle': 'Player is idle', 'pl.empty': 'The library is empty',
     'mu.delete': 'Delete', 'mu.deleteAsk': 'Delete?', 'mu.song': '{0} song', 'mu.songs': '{0} songs',
@@ -1788,10 +1935,28 @@ const STRINGS = {
     'wf.savedNone': 'none', 'wf.wpa2Only': 'WPA2-Personal only', 'wf.sec.open': 'Open', 'wf.sec.enterprise': 'Enterprise',
     'wf.noneFound': 'No networks found', 'wf.lineBreaks': 'Line breaks are not allowed',
     'wf.joining': 'Saved, joining {0}…', 'wf.forgetAsk': 'Really forget?', 'wf.forgotten': 'Network forgotten',
+    'bt.headphones': 'Bluetooth Headphones & Speakers',
+    'bt.loginRequired': 'Log in to manage Bluetooth devices.',
+    'bt.hpSelected': 'Selected device',
+    'bt.hpState': 'Connection',
+    'bt.hpVolume': 'Bluetooth volume',
+    'bt.hpMute': 'Mute',
+    'bt.hpUnmute': 'Unmute',
+    'bt.hpSpeaker': 'Use internal speaker',
+    'bt.hpSelect': 'Use device',
+    'bt.hpPair': 'Pair and use',
+    'bt.hpNote': 'Put your Bluetooth audio device into pairing mode and scan. The internal speaker remains silent if the device disconnects.',
+    'bt.kind.headphones': 'Headphones',
+    'bt.kind.speaker': 'Speaker',
+    'bt.kind.audio': 'Audio system',
+    'bt.kind.bluetooth': 'Bluetooth device',
     'bt.absent': 'Not present (Bluetooth driver off?)', 'bt.speakerOff': 'Off (Bluetooth speaker service)',
     'bt.ready': 'Ready', 'bt.stopPairing': 'Stop pairing', 'bt.speakerIsOff': 'The Bluetooth speaker is off',
     'bt.noName': '(no name)', 'bt.forget': 'Forget', 'bt.forgotten': 'Forgotten: {0}', 'bt.connected': 'connected',
-    'bt.pairedOne': 'paired', 'bt.noPhone': 'No phone paired', 'bt.noneFound': 'No devices found',
+    'bt.pairedOne': 'paired', 'bt.hpAlreadyPaired': 'Already paired',
+    'upd.upload': 'Upload local firmware (.ext4)', 'upd.uploadNote': 'Keep this page open until the upload finishes.',
+    'upd.uploading': 'Uploading firmware…', 'upd.uploadProgress': 'Uploading firmware: {0} / {1}',
+    'upd.uploadAsk': 'Upload firmware?', 'upd.uploadAskText': 'Install {0} ({1}) into the inactive slot?', 'upd.uploadYes': 'Upload', 'bt.noPhone': 'No phone paired', 'bt.noneFound': 'No devices found', 'bt.hpNoneNew': 'No new Bluetooth audio devices found',
     'bt.pairEnded': 'Pairing mode ended', 'bt.pairOn': 'Pairing mode on: pair the phone now',
     'sh.role': 'Role', 'sh.network': 'Network', 'sh.channel': 'Channel', 'sh.br': 'Border routing',
     'dat.loading': 'Reading where your settings and data are kept…', 'dat.loadFailed': 'Could not read where your settings and data are kept',
@@ -1814,9 +1979,9 @@ const STRINGS = {
     'upd.blkData': 'Settings and data not set up', 'upd.blkDataGo': 'Set up',
     'upd.blkDataText': 'The settings and data would stay behind on the old slot. Set up a place of their own (Settings and data) and restart first.',
     'upd.blkCopy': 'Fire OS files incomplete', 'upd.blkCopyGo': 'Restore',
-    'upd.blkCopyText': 'The update replaces Fire OS, where the Wi-Fi firmware and the speaker tuning come from, and the copy of them is not complete. Restore a backup of the files.',
+    'upd.blkCopyText': 'This update would destroy the original source of the required Amazon Wi-Fi/Bluetooth firmware and speaker tuning files. Preserve these files in persistent storage before overwriting Fire OS. This safety check cannot be bypassed.',
     'upd.blkImage': 'Fire OS image not saved', 'upd.blkImageGo': 'Download',
-    'upd.blkImageText': 'Download the image of {0} and confirm that you saved it: it is the only way back to Fire OS.',
+    'upd.blkImageText': 'This update permanently overwrites {0}, containing the original Amazon system. Download the complete image, verify its integrity and store it safely outside the Echo before continuing.',
     'upd.backup': 'Backup of settings and data', 'upd.backupText': 'In case you need your settings back.',
     'upd.backupDone': 'Downloaded', 'upd.install': 'Install {0}', 'upd.retry': 'Try again',
     'upd.askFireos': 'Erase Fire OS?', 'upd.askFireosYes': 'Erase and install',
@@ -1916,8 +2081,6 @@ const STRINGS = {
     'listen.askYes': 'Open to all networks',
     'webui.listen:ask': 'Open this page to all networks?',
     'webui.listen:askText': 'Everyone on your Wi-Fi can then open this page and use the volume and the music. Without a login nobody is asked who they are, and nothing is encrypted on the way.',
-    'telnet.listen:ask': 'Open telnet to all networks?',
-    'telnet.listen:askText': 'Everyone on your Wi-Fi then gets a root shell on the Echo, without any password.',
     'zigbee.listen:ask': 'Open the Zigbee port to all networks?',
     'zigbee.listen:askText': 'Everyone on your Wi-Fi can then connect to the coordinator and control your Zigbee devices, without a login.',
     'thread.listen:ask': 'Open the Thread API to all networks?',
@@ -1957,8 +2120,8 @@ const STRINGS = {
     'aux.mode:help': 'Automatic: plays when music arrives at the jack and stops after 10 s of silence. TV: plays all the time with the least delay, so speech stays in sync with the picture.',
     'speaker.channel': 'Channel', 'speaker.channel=stereo': 'Stereo', 'speaker.channel=left': 'Left', 'speaker.channel=right': 'Right',
     'speaker.channel:help': 'Stereo mixes both channels; Left or Right plays only that one, for two Echos as a stereo pair. Applies to every source.',
-    'speaker.output': 'Output', 'speaker.output=speaker': 'Speaker', 'speaker.output=jack': '3.5 mm jack',
-    'speaker.output:help': 'With the 3.5 mm jack as output, the speaker is silent and the aux input is off.',
+    'speaker.output': 'Output', 'speaker.output=speaker': 'Speaker', 'speaker.output=jack': '3.5 mm jack', 'speaker.output=bluetooth': 'Bluetooth Headphones & Speakers',
+    'speaker.output:help': 'The jack output disables the aux input. Bluetooth sends audio to the selected headphones and keeps the speaker silent, even when disconnected.',
     'feature.ring': 'Light ring', 'feature.ring:help': 'Red while the microphones are muted, volume changes, Bluetooth pairing mode.',
     'feature.bootanim': 'Start animation', 'feature.bootanim:help': 'The ring turns while the Echo starts.',
     'feature.visualizer': 'Sound display', 'feature.visualizer:help': 'The other displays of the ring take priority.',
@@ -1968,11 +2131,25 @@ const STRINGS = {
     'feature.airplay': 'AirPlay receiver', 'feature.airplay:help': 'iPhones, iPads and Macs on the Wi-Fi network play on the Echo. Needs Wi-Fi.',
     'feature.zigbee': 'Zigbee coordinator', 'feature.zigbee:help': 'For Home Assistant (ZHA), on TCP port 6638.',
     'feature.thread': 'Thread border router', 'feature.thread:help': 'For Home Assistant, REST API on port 8081.',
+    'feature.sendspin': 'Sendspin',
+    'feature.sendspin:help': 'Music Assistant network audio player with voice ducking.',
+    'sendspin.name': 'Player name',
+    'sendspin.name:help': 'Name advertised to Music Assistant. Requires restart.',
+    'sendspin.ducking': 'Conversational ducking',
+    'sendspin.ducking:help': 'Reduce music volume during voice interactions.',
+    'sendspin.ducking_db': 'Ducking attenuation',
+    'sendspin.ducking_db:help': 'Music attenuation in dB during voice interactions.',
+    'homeassistant.name': 'Device name',
+    'homeassistant.name:help': 'Device name advertised to Home Assistant.',
+    'homeassistant.port': 'ESPHome API port',
+    'homeassistant.port:help': 'TCP port for the native ESPHome API. Default is 6053.',
+    'feature.homeassistant': 'Home Assistant',
+    'feature.homeassistant:help': 'Native ESPHome voice satellite using Home Assistant Assist.',
     'feature.assistant': 'Voice assistant',
     'feature.assistant:help': 'Understands what is said after the wake word and answers out loud: timers, alarms, volume, music, time, date and the weather; with an API key, Claude takes the rest. Needs the speech model (below) and the system volume; alarms and the time need the clock from the network, the weather a place and internet.',
     'feature.telnet': 'Telnet', 'feature.telnet:help': 'Off unless you need a shell.',
     'feature.telnet:ask': 'Switch telnet on?',
-    'feature.telnet:askText': 'Telnet is a root shell without any password, for everyone on the USB network (and on the Wi-Fi with "All networks").',
+    'feature.telnet:askText': 'Telnet provides a root shell without a password, accessible only through the USB network.',
     'feature.telnet:askYes': 'Switch on',
     'feature.webui': 'Web interface', 'feature.webui:help': 'This page and its API, on port 80.',
     'feature.webui:ask': 'Switch the web interface off?',
@@ -1980,6 +2157,7 @@ const STRINGS = {
     'feature.webui:askYes': 'Switch off',
 
     'volume.initial': 'Volume after a start', 'volume.initial:help': 'In percent of the range up to the maximum volume.',
+    'volume.restore_last': 'Restore last volume', 'volume.restore_last:help': 'Remember volume and mute state across reboots.',
     'volume.max_attenuation': 'Maximum volume', 'volume.max_attenuation:full': 'Full',
     'volume.max_attenuation:help': 'How loud the speaker gets at full volume. Full is the loudest it plays.',
     'volume.sound': 'Tone on volume buttons', 'volume.sound:help': 'A short tone at the new level when the buttons change the volume.',
@@ -1994,6 +2172,10 @@ const STRINGS = {
     'ring.min_brightness': 'Brightness in the dark', 'ring.min_brightness:help': 'What the ring dims down to, in percent of full.',
     'visualizer.style': 'Style', 'visualizer.style=level': 'Level', 'visualizer.style=spectrum': 'Spectrum',
     'visualizer.style:help': 'Level: an arc that grows with the music, green to red. Spectrum: seven bands, bass to treble, red to violet.',
+    'system.identity': 'Network identity',
+    'system.hostname': 'Hostname',
+    'system.hostname:placeholder': 'e.g. lidar1',
+    'system.hostname:help': 'Network hostname and .local address. Letters, digits and hyphens, up to 63 characters. Takes effect after restart.',
     'wifi.country': 'Country', 'wifi.country:placeholder': 'e.g. DE',
     'wifi.country:help': 'The two letters of your country (ISO 3166, such as DE, GB or US), for the channels and power allowed there.',
     'bluetooth.name': 'Name', 'bluetooth.name:help': 'What phones show for the Echo.',
@@ -2010,9 +2192,9 @@ const STRINGS = {
     'webui.listen:help': 'USB only: just the computer on the cable. All networks: everyone on the Wi-Fi too; set a login then, and prefer a password.',
     'webui.storage_mb': 'Memory for the music library',
     'webui.storage_mb:help': 'About 11 minutes of music per 128 MB. The library is in RAM and empty after a reboot.',
-    'telnet.listen': 'Reachable from', 'telnet.listen=usb': 'USB only', 'telnet.listen=any': 'All networks',
-    'telnet.listen:help': 'All networks: a root shell for everyone on the Wi-Fi.',
     'voice.wake_word': 'Wake word', 'voice.wake_word=hey_jarvis': 'Hey Jarvis', 'voice.wake_word:help': 'What the Echo listens for.',
+    'voice.mic_gain': 'Microphone gain',
+    'voice.mic_gain:help': 'Adjust microphone sensitivity for the environment. Excessive gain can introduce clipping and increase false wake-word detections.',
     'voice.sensitivity': 'Sensitivity', 'voice.sensitivity=low': 'Low', 'voice.sensitivity=medium': 'Medium',
     'voice.sensitivity=high': 'High',
     'voice.sensitivity:help': 'Low misses the wake word more often; high reacts more readily, also by mistake.',
@@ -2045,7 +2227,7 @@ const STRINGS = {
     'com.mutedNote': 'stumm', 'com.mute': 'Stummschalten', 'com.unmute': 'Ton einschalten',
     'com.connecting': 'Wird verbunden…', 'com.language': 'Sprache', 'com.logout': 'Abmelden',
     'com.pending': 'Einige Änderungen werden erst nach einem Neustart wirksam.', 'com.rebootNow': 'Jetzt neu starten',
-    'com.guest': 'Über WLAN gibt es die Übersicht und die Musik. Einstellungen änderst du nur über USB: Verbinde den Echo per USB-Kabel mit einem Computer und öffne dort <span class="mono">http://169.254.7.2/</span>',
+    'com.guest': 'Über WLAN kannst du Musik abspielen und nach der Anmeldung Bluetooth-Geräte verwalten. Systemeinstellungen änderst du nur über USB: Verbinde den Echo per USB-Kabel mit einem Computer und öffne dort <span class="mono">http://169.254.7.2/</span>',
     'gst.title': 'Nur über das USB-Kabel',
     'gst.text': 'Dieser Bereich ist nur über das USB-Kabel erreichbar: Schließ den Echo per USB an einen Computer an und öffne dort seine USB-Adresse <span class="mono">http://169.254.7.2/</span>. Über WLAN erreichst du Übersicht, Lautstärke, Musik und den Zustand der Verbindungen.',
     'com.advanced': 'Erweitert', 'com.save': 'Speichern', 'com.remove': 'Entfernen', 'com.scan': 'Suchen',
@@ -2075,6 +2257,7 @@ const STRINGS = {
     'ov.txTotal': 'Gesendet gesamt', 'ov.rails': 'Versorgungsspannungen', 'ov.muted': 'Stumm', 'ov.live': 'Aktiv',
 
     'pl.play': 'Abspielen', 'pl.pause': 'Pause', 'pl.prev': 'Vorheriger Titel', 'pl.next': 'Nächster Titel',
+    'pl.sendspinWaiting': 'Warte auf Audio', 'pl.sendspinControl': 'Wiedergabe am Sendspin-Sender steuern',
     'pl.stop': 'Stopp', 'pl.seek': 'Wiedergabeposition', 'pl.nothing': 'Es läuft nichts', 'pl.playing': 'Läuft',
     'pl.paused': 'Pausiert', 'pl.stopped': 'Gestoppt', 'pl.pick': 'Wähle einen Titel aus der Bibliothek',
     'pl.idle': 'Player bereit', 'pl.empty': 'Die Bibliothek ist leer',
@@ -2189,10 +2372,28 @@ const STRINGS = {
     'bt.pairing': 'Kopplungsmodus',
     'bt.note': 'Den Kopplungsmodus startest du auch mit der Aktionstaste (3 Sekunden halten). Gekoppelte Handys verbinden sich von selbst; der Echo baut nie selbst eine Verbindung auf. Der Schalter schaltet Bluetooth bis zum nächsten Start aus.',
     'bt.nearby': 'Geräte in der Nähe', 'bt.nearbyNote': 'Zeigt, was der Bluetooth-Funk empfängt – so siehst du, ob er funktioniert.',
+    'bt.headphones': 'Bluetooth-Kopfhörer & Lautsprecher',
+    'bt.loginRequired': 'Zur Verwaltung der Bluetooth-Geräte anmelden.',
+    'bt.hpSelected': 'Ausgewähltes Gerät',
+    'bt.hpState': 'Verbindung',
+    'bt.hpVolume': 'Bluetooth-Lautstärke',
+    'bt.hpMute': 'Stummschalten',
+    'bt.hpUnmute': 'Stummschaltung aufheben',
+    'bt.hpSpeaker': 'Internen Lautsprecher verwenden',
+    'bt.hpSelect': 'Gerät verwenden',
+    'bt.hpPair': 'Koppeln und verwenden',
+    'bt.hpNote': 'Bluetooth-Audiogerät in den Kopplungsmodus versetzen und suchen. Bei getrennter Verbindung bleibt der interne Lautsprecher stumm.',
+    'bt.kind.headphones': 'Kopfhörer',
+    'bt.kind.speaker': 'Lautsprecher',
+    'bt.kind.audio': 'Audioanlage',
+    'bt.kind.bluetooth': 'Bluetooth-Gerät',
     'bt.absent': 'Nicht vorhanden (Bluetooth-Treiber aus?)', 'bt.speakerOff': 'Aus (Dienst „Bluetooth-Lautsprecher“)',
     'bt.ready': 'Bereit', 'bt.stopPairing': 'Kopplung beenden', 'bt.speakerIsOff': 'Der Bluetooth-Lautsprecher ist aus',
     'bt.noName': '(ohne Namen)', 'bt.forget': 'Entfernen', 'bt.forgotten': 'Entfernt: {0}', 'bt.connected': 'verbunden',
-    'bt.pairedOne': 'gekoppelt', 'bt.noPhone': 'Kein Handy gekoppelt', 'bt.noneFound': 'Keine Geräte gefunden',
+    'bt.pairedOne': 'gekoppelt', 'bt.hpAlreadyPaired': 'Bereits gekoppelt',
+    'upd.upload': 'Lokale Firmware (.ext4) hochladen', 'upd.uploadNote': 'Lass diese Seite bis zum Ende des Uploads geöffnet.',
+    'upd.uploading': 'Firmware wird hochgeladen…', 'upd.uploadProgress': 'Firmware wird hochgeladen: {0} / {1}',
+    'upd.uploadAsk': 'Firmware hochladen?', 'upd.uploadAskText': '{0} ({1}) auf dem inaktiven System-Slot installieren?', 'upd.uploadYes': 'Hochladen', 'bt.noPhone': 'Kein Handy gekoppelt', 'bt.noneFound': 'Keine Geräte gefunden', 'bt.hpNoneNew': 'Keine neuen Bluetooth-Audiogeräte gefunden',
     'bt.pairEnded': 'Kopplungsmodus beendet', 'bt.pairOn': 'Kopplungsmodus an: Kopple jetzt dein Handy',
 
     'sh.lead': 'Der Zigbee- und Thread-Funk des Echo, für Home Assistant.',
@@ -2210,13 +2411,11 @@ const STRINGS = {
     'sec.loginNote': 'Eine PIN oder ein Passwort für die ganze Weboberfläche. Abgefragt wird einmal pro Browser und erneut nach 30 Tagen oder einem Neustart des Echo. Vergessen? Starte den Echo neu und halte, sobald der Ring leuchtet, beide Lautstärketasten gedrückt, bis er dreimal grün blinkt (etwa 10 Sekunden).',
     'sec.usbOnly': 'Die Anmeldung lässt sich nur über das USB-Netzwerk ändern.',
     'sec.webuiNote': 'Die Verbindung ist nicht verschlüsselt (kein HTTPS). Einstellungen lassen sich nur über USB ändern, egal was hier eingestellt ist; über WLAN gibt es nur Übersicht, Lautstärke und Musik.',
-    'sec.telnetNote': 'Eine Root-Shell auf Port 23 ganz ohne Passwort, für die Entwicklung. Lass Telnet aus, solange du keine Shell brauchst.',
+    'sec.telnetNote': 'Eine Root-Shell zur Wiederherstellung auf Port 23, nur über das USB-Netzwerk erreichbar.',
     'sec.open': 'Im WLAN ohne Anmeldung erreichbar: {0}',
     'listen.askYes': 'Für alle öffnen',
     'webui.listen:ask': 'Diese Seite für alle Netzwerke öffnen?',
     'webui.listen:askText': 'Dann kann jeder in deinem WLAN diese Seite öffnen und Lautstärke und Musik bedienen. Ohne Anmeldung muss sich niemand ausweisen, und die Verbindung ist unverschlüsselt.',
-    'telnet.listen:ask': 'Telnet für alle Netzwerke öffnen?',
-    'telnet.listen:askText': 'Dann bekommt jeder in deinem WLAN eine Root-Shell auf dem Echo, ganz ohne Passwort.',
     'zigbee.listen:ask': 'Den Zigbee-Port für alle Netzwerke öffnen?',
     'zigbee.listen:askText': 'Dann kann sich jeder in deinem WLAN ohne Anmeldung mit dem Koordinator verbinden und deine Zigbee-Geräte steuern.',
     'thread.listen:ask': 'Die Thread-API für alle Netzwerke öffnen?',
@@ -2231,11 +2430,11 @@ const STRINGS = {
     'sto.lead': 'Wo deine Einstellungen und Daten liegen, eine Sicherung davon und was lidar aus Fire OS aufbewahrt.',
     'sys.setupAgain': 'Einrichtung öffnen', 'sys.other': 'Weitere Dienste und Einstellungen',
     'fo.files': 'Fire-OS-Dateien',
-    'fo.note': 'WLAN-Firmware und Klangabstimmung darf lidar nicht mitliefern; eine eigene Kopie macht lidar unabhängig von Fire OS. Lade dir trotzdem eine Sicherung herunter: Fehlen Fire OS und die Kopie, bekommst du die Dateien nur aus der Sicherung zurück.',
+    'fo.note': 'LIDAR speichert eine dauerhafte Kopie der originalen Amazon-Firmware für WLAN und Bluetooth sowie der Klangabstimmung. Diese Dateien sind für den korrekten Betrieb der Hardware erforderlich. Lade eine separate Sicherung auf deinen Computer und bewahre sie auch nach einem erfolgreichen Update auf.',
     'fo.image': 'Fire-OS-Image',
     'fo.nKept': 'Alle {0} Dateien vorhanden', 'fo.nMissing': '{0} von {1} Dateien fehlen', 'fo.show': '{0} Dateien anzeigen',
     'fo.exportFiles': 'Dateien sichern', 'fo.restoreFiles': 'Dateien wiederherstellen…',
-    'fo.imageNote': 'Eine vollständige, komprimierte Kopie des Originalsystems zum Aufbewahren – der einzige Weg zurück zu Fire OS, sobald dessen Platz anders genutzt wird. Der Download dauert ein paar Minuten und ändert nichts am Echo. Das Image ist privat: Gib es nicht weiter und veröffentliche es nicht.',
+    'fo.imageNote': 'Eine vollständige komprimierte Sicherung des originalen Amazon-Systems. Ein Update, das Fire OS ersetzt, überschreibt system_a dauerhaft. Prüfe die Sicherung und bewahre sie auf einem unabhängigen Datenträger auf. Sie kann zur Wiederherstellung gerätespezifischer Dateien oder von Fire OS benötigt werden. Gib dieses private Image niemals weiter.',
     'fo.imageGet': 'Image herunterladen',
     'fo.kept': 'Vorhanden', 'fo.incomplete': 'Unvollständig', 'fo.missing': 'Fehlt', 'fo.srcYes': 'Fire OS liegt auf system_a.',
     'fo.srcNo': 'Kein Fire OS auf system_a: Der Echo nimmt die Dateien aus dieser Kopie.', 'fo.wifi': 'WLAN-Firmware',
@@ -2254,10 +2453,10 @@ const STRINGS = {
     'upd.blkData': 'Einstellungen und Daten nicht eingerichtet', 'upd.blkDataGo': 'Einrichten',
     'upd.blkDataText': 'Einstellungen und Daten würden auf dem alten Slot zurückbleiben. Richte ihnen zuerst einen eigenen Platz ein (unter „Einstellungen und Daten“) und starte neu.',
     'upd.blkCopy': 'Fire-OS-Dateien unvollständig', 'upd.blkCopyGo': 'Wiederherstellen',
-    'upd.blkCopyText': 'Das Update ersetzt Fire OS, aus dem WLAN-Firmware und Klangabstimmung stammen, und lidars Kopie dieser Dateien ist unvollständig. Stell eine Sicherung der Dateien wieder her.',
+    'upd.blkCopyText': 'Dieses Update würde die ursprüngliche Quelle der benötigten Amazon-Firmware für WLAN und Bluetooth sowie der Klangabstimmung zerstören. Sichere diese Dateien dauerhaft, bevor du Fire OS überschreibst. Diese Sicherheitsprüfung kann nicht umgangen werden.',
     'upd.blkImage': 'Fire-OS-Image nicht gesichert', 'upd.blkImageGo': 'Herunterladen',
-    'upd.blkImageText': 'Lade das Image von {0} herunter und bestätige, dass du es gespeichert hast: Es ist der einzige Weg zurück zu Fire OS.',
-    'upd.skipImage': 'Ohne gespeichertes Fire-OS-Image fortfahren',
+    'upd.blkImageText': 'Dieses Update überschreibt {0} mit dem originalen Amazon-System dauerhaft. Lade das vollständige Image herunter, prüfe seine Integrität und bewahre es außerhalb des Echo sicher auf, bevor du fortfährst.',
+    'upd.skipImage': 'Ich habe das originale Fire-OS-Image unabhängig geprüft und sicher archiviert.',
     'upd.backup': 'Sicherung von Einstellungen und Daten', 'upd.backupText': 'Für den Fall, dass du deine Einstellungen zurückholen musst.',
     'upd.backupDone': 'Heruntergeladen', 'upd.noBackup': 'Ohne Sicherung fortfahren',
     'upd.install': '{0} installieren', 'upd.retry': 'Erneut versuchen',
@@ -2322,12 +2521,12 @@ const STRINGS = {
     'wz.authText': 'Über diese Weboberfläche steuerst du den ganzen Echo: Musik, Lautstärke, WLAN, Dienste, Dateien. Eine PIN oder ein Passwort hält alle anderen in deinem Netzwerk draußen. Abgefragt wird einmal pro Browser und erneut nach 30 Tagen oder einem Neustart des Echo.',
     'wz.authNote': 'Die Verbindung ist nicht verschlüsselt (kein HTTPS): Wer im Netzwerk mithört, kann PIN oder Passwort mitlesen. Nutze die Weboberfläche deshalb nur in deinem eigenen Netzwerk und mach sie nie aus dem Internet erreichbar. Vergessen? Starte den Echo neu und halte, sobald der Ring leuchtet, beide Lautstärketasten gedrückt, bis er dreimal grün blinkt (etwa 10 Sekunden).',
     'wz.fireosText': 'Zwei Dinge darf lidar nicht mitliefern: die WLAN-Firmware (WLAN und Bluetooth brauchen sie) und Amazons Klangabstimmung für diesen Lautsprecher. lidar holt sie aus dem Fire OS auf diesem Echo und legt eine eigene Kopie an.',
-    'wz.fireosNote': 'Lade dir eine Sicherung auf den Computer: Ist Fire OS gelöscht und geht auch diese Kopie verloren, bekommst du die Dateien nur aus der Sicherung zurück. Wiederhergestellte Dateien werden nach einem Neustart wirksam.',
+    'wz.fireosNote': 'Lade eine separate Sicherung dieser Dateien auf deinen Computer. Sie sind nach dem Überschreiben von Fire OS für WLAN, Bluetooth und den korrekten Lautsprecherbetrieb erforderlich. Bewahre die Sicherung auch nach einem erfolgreichen Update auf. Wiederhergestellte Dateien werden nach einem Neustart wirksam.',
     'wz.fireosShell': 'Die Sicherung ist die tar-Datei, die <span class="mono">lidar-fireos export</span> in einer Shell auf dem Echo erstellt.',
-    'wz.imageText': 'Das Originalsystem liegt noch unverändert auf dem Echo. Lade eine vollständige Kopie herunter und bewahre sie sicher auf: Sobald sein Platz anders genutzt wird, ist diese Datei der einzige Weg zurück zum Originalsystem.',
+    'wz.imageText': 'Das originale Amazon-System befindet sich noch auf diesem Echo. Ein Update, das Fire OS ersetzt, wird es dauerhaft überschreiben. Lade ein vollständiges Image herunter, prüfe es und bewahre es auf einem unabhängigen Datenträger auf.',
     'wz.imageNone': 'Auf system_a wurde kein Fire OS gefunden – es gibt nichts herunterzuladen.',
     'wz.imagePrivate': 'Das Image ist privat: Es enthält Software, die nur für dieses eine Gerät lizenziert ist, und gerätespezifische Daten. Gib es nie weiter und veröffentliche es nicht.',
-    'wz.imageSaved': 'Ich habe die Datei fireos-system_a.img.gz gespeichert und gebe sie nicht weiter',
+    'wz.imageSaved': 'Ich habe das vollständige Originalsystem-Image auf einem unabhängigen Datenträger gespeichert und geprüft. Ich werde es nicht weitergeben.',
     'wz.imageNote': 'Auf dem Echo ändert sich nichts. Der Download ist komprimiert, braucht einige Minuten und zeigt keine Gesamtgröße an – warte, bis der Browser ihn als abgeschlossen meldet.',
     'wz.imageShell': 'Das Image ist die Partition system_a. Mit <span class="mono">gzip -t fireos-system_a.img.gz</span> prüfst du die Datei auf dem Computer.',
     'wz.dataInit': 'Einrichten und löschen, was Fire OS dort gespeichert hat',
@@ -2406,14 +2605,23 @@ const STRINGS = {
     'aux.mode:help': 'Automatisch: spielt, sobald Musik an der Buchse ankommt, und stoppt nach 10 Sekunden Stille. TV: gibt den Eingang dauerhaft und mit der geringsten Verzögerung wieder, damit der Ton zum Bild passt.',
     'speaker.channel': 'Kanal', 'speaker.channel=stereo': 'Stereo', 'speaker.channel=left': 'Links', 'speaker.channel=right': 'Rechts',
     'speaker.channel:help': 'Stereo mischt beide Kanäle; Links oder Rechts gibt nur diesen Kanal wieder – für zwei Echos als Stereopaar. Gilt für jede Quelle.',
-    'speaker.output': 'Ausgabe', 'speaker.output=speaker': 'Lautsprecher', 'speaker.output=jack': '3,5-mm-Buchse',
-    'speaker.output:help': 'Mit der 3,5-mm-Buchse als Ausgabe ist der Lautsprecher stumm und der AUX-Eingang aus.',
+    'speaker.output': 'Ausgabe', 'speaker.output=speaker': 'Lautsprecher', 'speaker.output=jack': '3,5-mm-Buchse', 'speaker.output=bluetooth': 'Bluetooth-Kopfhörer & Lautsprecher',
+    'speaker.output:help': 'Die Buchsenausgabe deaktiviert den AUX-Eingang. Bluetooth gibt den Ton über die ausgewählten Kopfhörer aus. Der Lautsprecher bleibt auch bei getrennter Verbindung stumm.',
     'feature.ring': 'Lichtring', 'feature.ring:help': 'Rot bei stummgeschalteten Mikrofonen, dazu Lautstärkeänderungen und der Bluetooth-Kopplungsmodus.',
     'feature.bootanim': 'Startanimation', 'feature.bootanim:help': 'Der Ring dreht sich, während der Echo startet.',
     'feature.visualizer': 'Klanganzeige', 'feature.visualizer:help': 'Die anderen Anzeigen des Rings haben Vorrang.',
     'feature.wifi': 'WLAN',
     'feature.wifi:help': 'Verbindet sich bei jedem Start mit dem gespeicherten Netzwerk; die Uhrzeit kommt aus dem Netz. Braucht die WLAN-Firmware aus Fire OS (Sicherung und Speicher).',
     'feature.bluetooth': 'Bluetooth-Lautsprecher', 'feature.bluetooth:help': 'Handys spielen ihre Musik über den Echo ab. Braucht die WLAN-Firmware aus Fire OS (Sicherung und Speicher).',
+    'feature.sendspin': 'Sendspin-Empfänger',
+    'feature.sendspin:help': 'Music Assistant Netzwerkplayer mit Lautstärkeabsenkung.',
+    'sendspin.name': 'Playername',
+    'sendspin.ducking': 'Lautstärkeabsenkung',
+    'sendspin.ducking_db': 'Absenkung in dB',
+    'feature.homeassistant': 'Home Assistant',
+    'feature.homeassistant:help': 'Nativer ESPHome-Sprachassistent.',
+    'homeassistant.name': 'Gerätename',
+    'homeassistant.port': 'ESPHome API-Port',
     'feature.airplay': 'AirPlay-Empfänger', 'feature.airplay:help': 'iPhones, iPads und Macs im WLAN spielen auf dem Echo. Braucht WLAN.',
     'feature.zigbee': 'Zigbee-Koordinator', 'feature.zigbee:help': 'Für Home Assistant (ZHA), auf TCP-Port 6638.',
     'feature.thread': 'Thread-Border-Router', 'feature.thread:help': 'Für Home Assistant, REST API auf Port 8081.',
@@ -2421,7 +2629,7 @@ const STRINGS = {
     'feature.assistant:help': 'Versteht, was du nach dem Weckwort sagst, und antwortet laut: Timer, Wecker, Lautstärke, Musik, Uhrzeit, Datum und Wetter; mit API-Schlüssel übernimmt Claude den Rest. Braucht das Sprachmodell (unten) und die Systemlautstärke; Wecker und Zeitansage brauchen die Uhrzeit aus dem Netz, das Wetter einen Ort und Internet.',
     'feature.telnet': 'Telnet', 'feature.telnet:help': 'Bleibt besser aus, solange du keine Shell brauchst.',
     'feature.telnet:ask': 'Telnet einschalten?',
-    'feature.telnet:askText': 'Telnet ist eine Root-Shell ganz ohne Passwort – für jeden im USB-Netzwerk (und mit „Alle Netzwerke“ auch im WLAN).',
+    'feature.telnet:askText': 'Telnet bietet eine Root-Shell ohne Passwort, die nur über das USB-Netzwerk erreichbar ist.',
     'feature.telnet:askYes': 'Einschalten',
     'feature.webui': 'Weboberfläche', 'feature.webui:help': 'Diese Seite und ihre API, auf Port 80.',
     'feature.webui:ask': 'Weboberfläche ausschalten?',
@@ -2429,6 +2637,7 @@ const STRINGS = {
     'feature.webui:askYes': 'Ausschalten',
 
     'volume.initial': 'Lautstärke nach dem Start', 'volume.initial:help': 'In Prozent des Bereichs bis zur maximalen Lautstärke.',
+    'volume.restore_last': 'Letzte Lautstärke wiederherstellen', 'volume.restore_last:help': 'Lautstärke und Stummschaltung beim Start wiederherstellen.',
     'volume.max_attenuation': 'Maximale Lautstärke', 'volume.max_attenuation:full': 'Voll',
     'volume.max_attenuation:help': 'Wie laut der Lautsprecher bei voller Lautstärke wird. „Voll“ ist das Lauteste, was er schafft.',
     'volume.sound': 'Signalton der Lautstärketasten', 'volume.sound:help': 'Ein kurzer Ton in der neuen Lautstärke, wenn du sie mit den Tasten änderst.',
@@ -2443,6 +2652,10 @@ const STRINGS = {
     'ring.min_brightness': 'Helligkeit im Dunkeln', 'ring.min_brightness:help': 'Wie weit der Ring abdunkelt, in Prozent der vollen Helligkeit.',
     'visualizer.style': 'Darstellung', 'visualizer.style=level': 'Pegel', 'visualizer.style=spectrum': 'Spektrum',
     'visualizer.style:help': 'Pegel: ein Bogen, der mit der Musik wächst, von Grün bis Rot. Spektrum: sieben Bänder von Bass bis Höhen, von Rot bis Violett.',
+    'system.identity': 'Netzwerkidentität',
+    'system.hostname': 'Hostname',
+    'system.hostname:placeholder': 'z. B. lidar1',
+    'system.hostname:help': 'Hostname im Netzwerk und .local-Adresse. Buchstaben, Ziffern und Bindestriche, maximal 63 Zeichen. Gilt nach dem Neustart.',
     'wifi.country': 'Land', 'wifi.country:placeholder': 'z. B. DE',
     'wifi.country:help': 'Die zwei Buchstaben deines Landes (ISO 3166, etwa DE, AT oder CH), für die dort erlaubten Kanäle und Sendeleistungen.',
     'bluetooth.name': 'Name', 'bluetooth.name:help': 'Unter diesem Namen sehen Handys den Echo.',
@@ -2459,9 +2672,9 @@ const STRINGS = {
     'webui.listen:help': 'Nur USB: nur der Computer am Kabel. Alle Netzwerke: auch alle im WLAN – richte dann eine Anmeldung ein, am besten mit Passwort.',
     'webui.storage_mb': 'Speicher für die Musikbibliothek',
     'webui.storage_mb:help': 'Etwa 11 Minuten Musik pro 128 MB. Die Bibliothek liegt im Arbeitsspeicher und ist nach einem Neustart leer.',
-    'telnet.listen': 'Erreichbar über', 'telnet.listen=usb': 'Nur USB', 'telnet.listen=any': 'Alle Netzwerke',
-    'telnet.listen:help': 'Alle Netzwerke: eine Root-Shell für jeden im WLAN.',
     'voice.wake_word': 'Weckwort', 'voice.wake_word=hey_jarvis': 'Hey Jarvis', 'voice.wake_word:help': 'Darauf hört der Echo.',
+    'voice.mic_gain': 'Mikrofonverstärkung',
+    'voice.mic_gain:help': 'Mikrofonempfindlichkeit an die Umgebung anpassen. Eine zu hohe Verstärkung kann Übersteuerungen und häufigere fehlerhafte Weckworterkennungen verursachen.',
     'voice.sensitivity': 'Empfindlichkeit', 'voice.sensitivity=low': 'Niedrig', 'voice.sensitivity=medium': 'Mittel',
     'voice.sensitivity=high': 'Hoch',
     'voice.sensitivity:help': 'Niedrig überhört das Weckwort öfter; hoch reagiert schneller, aber auch mal versehentlich.',
@@ -3405,6 +3618,7 @@ function renderStats(s) {
   renderRails(s.rails);
   renderRing(s.ring || []);
   renderVolume(s.volume);
+  sendspinPlayback = s.sendspin || null;
   renderPlayer(s.player);
   if (prevStats && s.uptime != null && prevStats.uptime != null && s.uptime < prevStats.uptime) rebooted();
   /* a speech model's install that ends (or one started elsewhere): its card, from ?models */
@@ -3553,6 +3767,7 @@ function initVolume() {
 const SEEK_STEP_S = 5;
 let player = { state: 'stopped', id: null, title: null, elapsed: 0, duration: 0 };
 let songs = [];
+let sendspinPlayback = null;
 
 function renderPlayer(p) {
   player = p;
@@ -3589,6 +3804,47 @@ function renderTransport() {
   $('p-add').hidden = !known;
   if (!active) setText('p-state', t(known ? 'pl.empty' : 'pl.pick'));
   if (!active) setText('np-sub', t(known ? 'pl.empty' : 'pl.idle'));
+  renderOverviewPlayback();
+}
+
+// The local library remains independent from the external stream.
+function overviewSendspin() {
+  const s = sendspinPlayback;
+  return s && ['playing', 'paused', 'waiting', 'stopped'].includes(s.state) ? s : null;
+}
+
+function sendspinAction(s) {
+  return ['playing', 'waiting'].includes(s.state) ? 'pause' : 'play';
+}
+
+function renderOverviewPlayback() {
+  const s = overviewSendspin();
+  const button = $('np-toggle');
+  if (s) {
+    setText('np-title', s.title || 'Sendspin');
+    $('np-title').classList.remove('muted');
+    const status = t(s.state === 'playing' ? 'pl.playing' :
+      s.state === 'paused' ? 'pl.paused' :
+      s.state === 'stopped' ? 'pl.stopped' : 'pl.sendspinWaiting');
+    setText('np-sub', ['Sendspin', status, s.artist, s.album].filter(Boolean).join(' · '));
+    const action = sendspinAction(s);
+    button.disabled = !(action === 'pause' ? s.can_pause : s.can_play);
+    setIcon(button, action);
+    button.title = t(button.disabled ? 'pl.sendspinControl' : 'pl.' + action);
+    button.setAttribute('aria-label', button.title);
+    return;
+  }
+  const active = player.id != null;
+  const playing = player.state === 'playing';
+  setText('np-title', active ? player.title || player.id : t('pl.nothing'));
+  $('np-title').classList.toggle('muted', !active);
+  setText('np-sub', active ? t(playing ? 'pl.playing' : player.state === 'paused' ? 'pl.paused' : 'pl.stopped') +
+    '  ·  ' + fmtTime(player.elapsed) + ' / ' + fmtTime(player.duration) :
+    t(!songs.length && storage != null ? 'pl.empty' : 'pl.idle'));
+  button.disabled = !songs.length && !active;
+  setIcon(button, playing ? 'pause' : 'play');
+  button.title = t(playing ? 'pl.pause' : 'pl.play');
+  button.setAttribute('aria-label', button.title);
 }
 
 function refreshPlayer() { return poll('player', renderPlayer); }
@@ -3606,6 +3862,15 @@ function togglePlay() {
   toast(t('pl.empty'));
 }
 
+async function toggleOverview() {
+  const s = overviewSendspin();
+  if (!s) return togglePlay();
+  const action = sendspinAction(s);
+  if (!(action === 'pause' ? s.can_pause : s.can_play)) return;
+  // The command is queued locally; never fake a server playback transition.
+  if (await command('sendspin=' + action)) refreshStats();
+}
+
 function seekTo(seconds) {
   if (player.id == null || !(player.duration > 0)) return;
   const t = Math.min(player.duration, Math.max(0, seconds));
@@ -3617,7 +3882,7 @@ function initPlayer() {
   $('p-next').addEventListener('click', () => playerCommand('next'));
   $('p-stop').addEventListener('click', () => playerCommand('stop'));
   $('p-toggle').addEventListener('click', togglePlay);
-  $('np-toggle').addEventListener('click', togglePlay);
+  $('np-toggle').addEventListener('click', toggleOverview);
   $('p-add').addEventListener('click', () => $('files').click());
   $('p-bar').addEventListener('click', (e) => {
     const box = $('p-bar').getBoundingClientRect();
@@ -3861,13 +4126,17 @@ function renderNetwork(n) {
   setText('bt-speaker', !b.speaker ? t('bt.speakerOff') : t(b.pairing ? 'bt.pairing' : 'bt.ready'));
   adminOnly($('bt-power'), !b.present);
   $('bt-power').setAttribute('aria-checked', String(!!b.powered));
-  adminOnly($('bt-scan'), !b.present || !b.powered);
-  adminOnly($('bt-pair'), !b.speaker);
+  audioUserOnly($('bt-scan'), !b.present || !b.powered);
+  audioUserOnly($('bt-pair'), !b.speaker);
+  audioUserOnly($('bt-hp-scan'),
+    hpBusy || !b.present || !b.powered || !b.speaker);
+  // Internal speaker button state is managed by refreshHeadphones().
+  refreshHeadphones();
   $('bt-pair').textContent = t(b.pairing ? 'bt.stopPairing' : 'bt.pairing');
   $('bt-pair').classList.toggle('pri', !!b.pairing);
   if (!b.speaker) $('bt-paired').replaceChildren(el('li', 'empty', t('bt.speakerIsOff')));
-  else if (isAdmin()) refreshPaired();
-  else $('bt-paired').replaceChildren(el('li', 'empty', t('vc.usbShown')));
+  else if (isAudioUser()) refreshPaired();
+  else $('bt-paired').replaceChildren(el('li', 'empty', t('bt.loginRequired')));
   renderTiles();
 
   const th = n.thread;
@@ -3964,6 +4233,7 @@ async function refreshPaired() {
   $('bt-paired').replaceChildren(...(d.devices.length ? d.devices.map((p) => {
     const li = el('li');
     const forget = el('button', 'ghost danger', t('bt.forget'));
+    audioUserOnly(forget, false);
     confirmClick(forget, 'com.really', async () => {
       if (await command('bt_forget=' + p.address)) {
         toast(t('bt.forgotten', [p.name || p.address]), true);
@@ -3988,7 +4258,302 @@ async function scanBluetooth() {
     toast(describe(err));
   } finally {
     btn.textContent = t('com.scan');
-    adminOnly(btn, !(bluetooth && bluetooth.powered));
+    audioUserOnly(btn, !(bluetooth && bluetooth.powered));
+  }
+}
+
+
+let hpBusy = false;
+let hpRefreshing = false;
+
+function btAudioIcon(kind) {
+  switch (kind) {
+    case 'headphones': return '#i-bt-headphones';
+    case 'speaker': return '#i-bt-speaker';
+    case 'audio': return '#i-bt-audio';
+    default: return '#i-bluetooth';
+  }
+}
+
+function btAudioGlyph(kind) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const use = document.createElementNS(ns, 'use');
+  svg.setAttribute('class', 'i ico');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', btAudioIcon(kind));
+  svg.append(use);
+  return svg;
+}
+
+function headphoneRow(d, bonded, selected = false) {
+  const li = el('li');
+  const btn = el('button', '', t(bonded ? 'bt.hpSelect' : 'bt.hpPair'));
+
+  audioUserOnly(btn, hpBusy);
+
+  btn.addEventListener('click', async () => {
+    if (hpBusy || !isAudioUser()) return;
+    hpBusy = true;
+    btn.disabled = true;
+
+    try {
+      if (await command('bt_headphone_pair=' + d.address, true, 45000)) {
+        $('bt-hp-found').replaceChildren();
+      }
+    } finally {
+      hpBusy = false;
+      audioUserOnly(btn, false);
+      refreshHeadphones();
+    }
+  });
+
+  li.append(
+    btAudioGlyph(d.kind),
+    stack(
+      d.name || d.address,
+      el('span', 'num', d.address),
+      el('span', 'pill', tv('bt.kind.' + d.kind, 'Bluetooth')),
+      el('span', d.connected ? 'pill on' : 'pill',
+        t(d.connected ? 'bt.connected' : bonded ? 'bt.hpAlreadyPaired' : 'bt.nearby'))
+    ),
+    btn
+  );
+
+  const active = selected && d.connected;
+  btn.classList.toggle('pri', !active);
+  audioUserOnly(btn, hpBusy || active);
+  return li;
+}
+
+let hpVolumeMac = '';
+let hpVolumeMuted = false;
+let hpVolumeDragging = false;
+let hpVolumeBusy = false;
+let hpVolumeDragMac = '';
+let hpVolumeRevision = 0;
+
+function hpVolumePercent(raw) {
+  return Math.round(Number(raw) * 100 / 127) + '%';
+}
+
+function renderHeadphoneVolume(st, mac) {
+  const slider = $('bt-hp-volume');
+  const mute = $('bt-hp-mute');
+  const v = st.volume;
+
+  const available =
+    isAudioUser() &&
+    st.output.trim() === 'bluetooth' &&
+    !!v &&
+    Number.isInteger(v.left) &&
+    Number.isInteger(v.right) &&
+    v.left >= 0 && v.left <= 127 &&
+    v.right >= 0 && v.right <= 127;
+
+  if (!available || hpVolumeMac !== mac) {
+    hpVolumeDragging = false;
+    hpVolumeDragMac = '';
+  }
+
+  hpVolumeMac = available ? mac : '';
+
+  audioUserOnly(slider, !available || hpVolumeBusy || hpBusy);
+  audioUserOnly(mute, !available || hpVolumeBusy || hpBusy);
+
+  if (!available) {
+    setText('bt-hp-volume-value', DASH);
+    mute.textContent = t('bt.hpMute');
+    mute.setAttribute('aria-pressed', 'false');
+    return;
+  }
+
+  hpVolumeMuted = v.muted_left || v.muted_right;
+  mute.textContent = t(hpVolumeMuted ? 'bt.hpUnmute' : 'bt.hpMute');
+  mute.setAttribute('aria-pressed', String(hpVolumeMuted));
+
+  if (!hpVolumeDragging && !hpVolumeBusy) {
+    const raw = Math.round((v.left + v.right) / 2);
+    slider.value = raw;
+    setText('bt-hp-volume-value', hpVolumePercent(raw));
+  }
+}
+
+async function setHeadphoneControl(key, value, mac) {
+  if (hpBusy || hpVolumeBusy || !isAudioUser() ||
+      !mac || mac !== hpVolumeMac) return;
+
+  hpVolumeBusy = true;
+  hpVolumeRevision++;
+  $('bt-hp-volume').disabled = true;
+  $('bt-hp-mute').disabled = true;
+
+  try {
+    await command(key + '=' + mac + ',' + value, true, 8000);
+  } finally {
+    hpVolumeBusy = false;
+    hpVolumeRevision++;
+    refreshHeadphones();
+  }
+}
+
+function initHeadphoneVolume() {
+  const slider = $('bt-hp-volume');
+
+  slider.addEventListener('pointerdown', () => {
+    hpVolumeDragging = true;
+    hpVolumeDragMac = hpVolumeMac;
+  });
+
+  slider.addEventListener('pointercancel', () => {
+    hpVolumeDragging = false;
+    hpVolumeDragMac = '';
+    refreshHeadphones();
+  });
+
+  slider.addEventListener('input', () => {
+    if (!hpVolumeDragging) {
+      hpVolumeDragging = true;
+      hpVolumeDragMac = hpVolumeMac;
+    }
+
+    setText('bt-hp-volume-value', hpVolumePercent(slider.value));
+  });
+
+  slider.addEventListener('change', () => {
+    const mac = hpVolumeDragMac || hpVolumeMac;
+    hpVolumeDragging = false;
+    hpVolumeDragMac = '';
+    setHeadphoneControl('bt_headphone_volume', slider.value, mac);
+  });
+
+  slider.addEventListener('blur', () => {
+    hpVolumeDragging = false;
+    hpVolumeDragMac = '';
+  });
+
+  slider.addEventListener('pointerup', () => {
+    hpVolumeDragging = false;
+  });
+
+  $('bt-hp-mute').addEventListener('click', () => {
+    setHeadphoneControl(
+      'bt_headphone_mute',
+      String(!hpVolumeMuted),
+      hpVolumeMac
+    );
+  });
+}
+
+// Keep Bluetooth identities unique, irrespective of name or MAC case.
+// Bonded devices always take precedence over discovery results.
+let hpDiscoveredDevices = [];
+let hpBondedDevices = [];
+
+function uniqueHeadphones(devices) {
+  const seen = new Set();
+
+  return devices.filter(p => {
+    const mac = p.address.trim().toUpperCase();
+    if (!mac || seen.has(mac)) return false;
+    seen.add(mac);
+    return true;
+  });
+}
+
+function renderDiscoveredHeadphones() {
+  const bonded = new Set(
+    hpBondedDevices.map(p => p.address.trim().toUpperCase())
+  );
+
+  // Remove newly bonded devices from previous discovery results.
+  hpDiscoveredDevices = uniqueHeadphones(hpDiscoveredDevices)
+    .filter(p => !bonded.has(p.address.trim().toUpperCase()));
+
+  $('bt-hp-found').replaceChildren(...(hpDiscoveredDevices.length
+    ? hpDiscoveredDevices.map(p => headphoneRow(p, false))
+    : [el('li', 'empty', t('bt.hpNoneNew'))]));
+}
+
+async function refreshHeadphones() {
+  if (!isAudioUser() || hpBusy || hpRefreshing ||
+      $('view-bluetooth').hidden) return;
+
+  hpRefreshing = true;
+  const volumeRevision = hpVolumeRevision;
+
+  try {
+    const st = await api('bt_headphone_status');
+    const d = await api('bt_headphones');
+
+    if (!isAudioUser() || hpBusy) return;
+
+    const mac = st.selected.trim().toUpperCase();
+    const selected = d.devices.find(p => p.address.toUpperCase() === mac);
+
+    setText('bt-hp-selected', selected ? selected.name : mac || DASH);
+    setText('bt-hp-output',
+      tv('speaker.output=' + st.output.trim(), st.output.trim()));
+    setText('bt-hp-state', st.state.trim() || DASH);
+
+    if (volumeRevision === hpVolumeRevision && !hpVolumeBusy) {
+      renderHeadphoneVolume(st, mac);
+    }
+
+    $('bt-hp-icon').setAttribute('href',
+      btAudioIcon(selected ? selected.kind : 'bluetooth'));
+
+    const usingBluetooth = st.output.trim() === 'bluetooth';
+
+    const speaker = $('bt-hp-speaker');
+    speaker.classList.toggle('pri', usingBluetooth);
+    audioUserOnly(speaker, hpBusy || !usingBluetooth);
+
+    hpBondedDevices = uniqueHeadphones(d.devices);
+
+    $('bt-hp-paired').replaceChildren(...hpBondedDevices.map(p =>
+      headphoneRow(p, true,
+        usingBluetooth && p.address.toUpperCase() === mac)));
+
+    // Pairing may have changed since the last discovery scan.
+    if (hpDiscoveredDevices.length) renderDiscoveredHeadphones();
+
+  } catch {
+    // Background status polling is quiet.
+  } finally {
+    hpRefreshing = false;
+  }
+}
+
+async function scanHeadphones() {
+  if (hpBusy || !isAudioUser()) return;
+
+  hpBusy = true;
+  const btn = $('bt-hp-scan');
+  btn.disabled = true;
+  btn.textContent = t('com.scanning');
+
+  try {
+    const d = await api('bt_headphone_scan', null, 45000);
+    const paired = await api('bt_headphones');
+
+    if (!isAudioUser()) return;
+
+    hpBondedDevices = uniqueHeadphones(paired.devices);
+    hpDiscoveredDevices = uniqueHeadphones(d.devices);
+    renderDiscoveredHeadphones();
+
+  } catch (err) {
+    toast(describe(err));
+  } finally {
+    hpBusy = false;
+    btn.textContent = t('com.scan');
+    audioUserOnly(btn, !(bluetooth && bluetooth.powered));
+
+    $('bt-hp-found').querySelectorAll('button').forEach(
+      b => audioUserOnly(b, false));
+
+    refreshHeadphones();
   }
 }
 
@@ -4027,6 +4592,18 @@ function initNetwork() {
     adminOnly($('bt-power'), !(bluetooth && bluetooth.present));
   });
   $('bt-scan').addEventListener('click', scanBluetooth);
+  initHeadphoneVolume();
+  $('bt-hp-scan').addEventListener('click', scanHeadphones);
+  $('bt-hp-speaker').addEventListener('click', async () => {
+    if (hpBusy || !isAudioUser()) return;
+    hpBusy = true;
+    try {
+      await command('bt_headphone_speaker', true, 8000);
+    } finally {
+      hpBusy = false;
+      refreshHeadphones();
+    }
+  });
   $('bt-pair').addEventListener('click', async () => {
     const stop = bluetooth && bluetooth.pairing;
     $('bt-pair').disabled = true;
@@ -4044,7 +4621,7 @@ function initNetwork() {
    the page. A change is sent at once and the row says what became of it: saved, or saved and waiting for a
    reboot (the device's answer says which). */
 
-const HOME = { volume: 'sound', dsp: 'sound', aux: 'sound', speaker: 'sound', voice: 'voice', assistant: 'voice', ring: 'ring', visualizer: 'ring',
+const HOME = { volume: 'sound', dsp: 'sound', aux: 'sound', speaker: 'sound', voice: 'voice', assistant: 'voice', homeassistant: 'voice', sendspin: 'sound', ring: 'ring', visualizer: 'ring',
   bootanim: 'ring', wifi: 'wifi', airplay: 'wifi', bluetooth: 'bluetooth', zigbee: 'home', thread: 'home', telnet: 'security',
   webui: 'security' };
 
@@ -4054,7 +4631,7 @@ const NOT_LISTED = ['wifi.ssid', 'wifi.passphrase', 'voice.api_key', 'assistant.
   'assistant.place', 'webui.setup_done', 'webui.fireos_image_saved', 'webui.auth', 'webui.auth_kind', 'webui.auth_hash',
   'bluetooth.name', 'airplay.name'];
 const SECRET = ['passphrase', 'secret', 'crypt'];   /* never sent back: the device only says "(set)" */
-const TEXT = [...SECRET, 'CC', 'ssid', 'label'];    /* typed in; any other word is the one value allowed */
+const TEXT = [...SECRET, 'CC', 'ssid', 'label', 'hostname'];    /* typed in; any other word is the one value allowed */
 
 /* A question before a service's switch is sent, ask(on), with the red button: each opens or closes a way into
    the Echo. Names and explanations are in STRINGS ("feature.<service>", ":help"); one without them shows with
@@ -4083,13 +4660,13 @@ const SETTINGS = {
   'dsp.mid': { fmt: fmtDb, live: true },
   'dsp.treble': { fmt: fmtDb, live: true },
   'dsp.boost': { fmt: fmtDb, live: true },
+  'voice.mic_gain': { fmt: fmtDb },
   'ring.min_brightness': { unit: '%' },
   'bluetooth.pair_seconds': { step: 10, fmt: (v) => v >= 60 ? Math.floor(v / 60) + ' min' + (v % 60 ? ' ' + v % 60 + ' s' : '') : v + ' s' },
   'webui.storage_mb': { unit: 'MB', step: 16 },
   'voice.voice_de': { when: (value) => value('voice.language') === 'de' },
   'voice.ring_volume': { fmt: (v) => v ? v + ' %' : t('voice.ring_volume:zero') },
   'webui.listen': listenAsk('webui'),
-  'telnet.listen': listenAsk('telnet'),
   'zigbee.listen': listenAsk('zigbee'),
   'thread.listen': listenAsk('thread'),
 };
@@ -4172,6 +4749,14 @@ async function reboot() {
 }
 
 function isAdmin() { return !!auth && auth.admin; }
+
+function isAudioUser() {
+  return !!auth && auth.logged_in === true;
+}
+
+function audioUserOnly(e, disabled) {
+  e.disabled = disabled || !isAudioUser();
+}
 
 /* The row of a service or setting: its name, whether it waits for a reboot, what became of the last
    change, an explanation, and room for the control. `id` is its name in the pending list, `tech` how a
@@ -4328,7 +4913,7 @@ function nameRow(setting) {
   return row.li;
 }
 
-/* Security's warning while something is open to everyone on the Wi-Fi without a login: telnet, the Zigbee
+/* Security's warning while something is open to everyone on the Wi-Fi without a login: the Zigbee
    port, the Thread API, or this web interface with no login set for the Wi-Fi. Needs the settings. */
 let confMaps = null;            /* the last services and settings: { service, setting } by name */
 
@@ -4339,7 +4924,7 @@ function renderOpen() {
   const any = (n) => setting.has(n + '.listen') && setting.get(n + '.listen').value === 'any';
   const open = [];
   if (on('webui') && any('webui') && (!auth || auth.auth === 'off')) open.push(t('feature.webui'));
-  for (const [n, name] of [['telnet', 'Telnet'], ['zigbee', 'Zigbee'], ['thread', 'Thread']]) if (on(n) && any(n)) open.push(name);
+  for (const [n, name] of [['zigbee', 'Zigbee'], ['thread', 'Thread']]) if (on(n) && any(n)) open.push(name);
   $('sec-open').hidden = !open.length;
   setText('sec-open', t('sec.open', [open.join(', ')]));
 }
@@ -4504,6 +5089,28 @@ function zoneControl(s, commit) {
 }
 
 function settingControl(s, name, m, commit) {
+  if (name === 'homeassistant.port') {
+    const control = textControl(s, name, (v) => {
+      const port = Number(v);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+        control.input.reportValidity();
+        return;
+      }
+      commit(String(port));
+    });
+
+    Object.assign(control.input, {
+      type: 'number',
+      min: 1024,
+      max: 65535,
+      step: 1,
+      required: true
+    });
+
+    control.input.classList.add('port-input');
+    return control;
+  }
+
   const a = s.allowed;
   if (a === 'on|off') return switchControl(commit);
   if (a === 'tz') return zoneControl(s, commit);
@@ -4662,6 +5269,8 @@ function initServices() {
   $('fireos-image-saved').addEventListener('change', saveImageSaved);
   $('upd-check').addEventListener('click', checkUpdate);
   $('upd-install').addEventListener('click', installUpdate);
+  $('upd-upload').addEventListener('click', () => $('upd-file').click());
+  $('upd-file').addEventListener('change', uploadUpdate);
   for (const id of ['upd-skip', 'upd-nobackup']) $(id).addEventListener('change', renderInstall);
   for (const id of ['upd-restart', 'data-restart', 'data-restore-restart', 'vc-reboot']) $(id).addEventListener('click', reboot);
   $('data-init').addEventListener('click', initData);
@@ -4856,7 +5465,7 @@ function updateStatus(state) {
   renderSetupNav();
 }
 
-function updateRunning() { return !!upd && (upd.phase === 'download' || upd.phase === 'verify'); }
+function updateRunning() { return !!upd && ['upload', 'download', 'verify'].includes(upd.phase); }
 
 /* "vX.Y.Z..." -> [X, Y, Z]; null for anything else, such as a build of one's own */
 function releaseOf(v) {
@@ -4914,17 +5523,19 @@ function renderUpdate(d) {
       : last.from ? t('upd.lastBack', [last.version, last.from]) : t('upd.lastBackNone', [last.version])),
     el('span', 'num', fmtWhen(last.time)));
   }
-  const offer = !running && !waits && (avail || failed);
+  const offer = !running && !waits;
   $('upd-offer').hidden = !offer;
   if (offer) renderOffer(d, failed);
   $('upd-run').hidden = !running;
+  $('upd-upload-note').hidden = d.phase !== 'upload';
+  $('upd-run-note').hidden = d.phase === 'upload';
   if (running) {
-    const p = d.phase === 'download' ? d.progress : null;
+    const p = d.phase === 'download' || d.phase === 'upload' ? d.progress : null;
     const known = !!p && p.total > 0;
     /* the release it installs, or an image of one's own ("local"), which is written rather than downloaded */
     const tg = d.target, own = tg === 'local';
     const b = p && fmtBytes(p.bytes), total = known && fmtBytes(p.total);
-    setText('upd-run-text', d.phase === 'verify' ? (own ? t('upd.verifyingOwn') : tg ? t('upd.verifyingV', [tg]) : t('upd.verifying'))
+    setText('upd-run-text', d.phase === 'upload' ? (known ? t('upd.uploadProgress', [b, total]) : t('upd.uploading')) : d.phase === 'verify' ? (own ? t('upd.verifyingOwn') : tg ? t('upd.verifyingV', [tg]) : t('upd.verifying'))
       : own ? t('upd.writingOwn')
       : !p ? (tg ? t('upd.downloadStartV', [tg]) : t('upd.downloadStart'))
       : known ? (tg ? t('upd.downloadingV', [tg, b, total]) : t('upd.downloading', [b, total]))
@@ -4982,7 +5593,8 @@ function renderInstall() {
   const skip = $('upd-skip').checked;
   const blocked = upd.blockers.some((b) => !(b === 'fireos_image' && skip));
   const backup = backupSaved || $('upd-nobackup').checked;
-  $('upd-install').disabled = blocked || !backup;
+  $('upd-install').disabled = blocked || !backup || uploadingFirmware || !upd.latest || (!newer(upd.latest, upd.version) && upd.phase !== 'failed');
+  $('upd-upload').disabled = blocked || !backup || uploadingFirmware;
   $('upd-install').textContent = upd.phase === 'failed' ? t('upd.retry') : t('upd.install', [upd.latest]);
   setText('upd-why', blocked ? t('upd.whyBlocked') : !backup ? t('upd.whyBackup') : '');
 }
@@ -5003,6 +5615,22 @@ async function checkUpdate() {
 
 /* Starts the install and follows it; over Fire OS only after a question. The answer comes once the device has
    checked what it needs (seconds), with its refusal if any. */
+let uploadingFirmware = false;
+async function uploadUpdate() {
+  const file = $('upd-file').files[0];
+  $('upd-file').value = '';
+  if (!file || uploadingFirmware || !upd || updateRunning() || $('upd-upload').disabled) return;
+  if (!await ask(t('upd.uploadAsk'), t('upd.uploadAskText', [file.name, fmtBytes(file.size)]), t('upd.uploadYes'), true)) return;
+  if (upd.other_holds === 'fireos' && !await ask(t('upd.askFireos'), t('upd.askFireosText', [file.name, otherSlot(upd)]), t('upd.askFireosYes'), true)) return;
+  uploadingFirmware = true;
+  $('upd-upload').disabled = true;
+  try {
+    const skip = $('upd-skip').checked && upd.blockers.includes('fireos_image');
+    await api('update_upload' + (skip ? '&skip_image' : ''), OCTET(file), 960000);
+  } catch (err) { toast(describe(err)); }
+  finally { uploadingFirmware = false; await refreshUpdate(); }
+}
+
 async function installUpdate() {
   const d = upd;
   if (d.other_holds === 'fireos' &&
@@ -6318,7 +6946,7 @@ async function start() {
   every(VOICE_MS, () => !document.hidden && view === 'voice' && isAdmin(), refreshVoice);
   every(NETWORK_MS, () => !document.hidden && (NET_VIEWS.includes(view) || (view === 'setup' && SETUP_STEPS[setupStep] === 'wifi')),
     refreshNetwork);
-  every(UPDATE_MS, () => !document.hidden && (view === 'system' || view === 'storage') && updateRunning(), refreshUpdate);
+  every(UPDATE_MS, () => !document.hidden && (view === 'system' || view === 'storage') && (uploadingFirmware || updateRunning()), refreshUpdate);
   every(OVERVIEW_MS, () => !document.hidden && view === 'overview', refreshOverview);
   every(LOG_MS, () => !document.hidden && view === 'debug' && debugTab === 'log' && $('log-follow').checked &&
     $('log-src').value === 'current', refreshLog);

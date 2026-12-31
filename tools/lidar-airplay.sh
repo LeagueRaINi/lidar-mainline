@@ -184,11 +184,11 @@ avahi)
 	wait_wifi
 	wait_for 30 test -S /run/dbus/system_bus_socket || { log "no D-Bus system bus"; sleep 10; exit 1; }
 	# mDNS on Wi-Fi only, nothing published but what shairport-sync asks
-	# for (and the host's addresses, which AirPlay needs). The host name is
-	# fixed: the system has none of its own; a second Echo becomes lidar-2.
+	# for (and the host's addresses, which AirPlay needs).
+	# Use the configured system hostname.
 	cat > $RUN/avahi-daemon.conf <<-EOF
 	[server]
-	host-name=lidar
+	host-name=$(hostname)
 	use-ipv4=yes
 	use-ipv6=yes
 	allow-interfaces=$IF

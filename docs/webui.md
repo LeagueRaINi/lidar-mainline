@@ -86,8 +86,8 @@ one service has its switch in the card's head, next to the state pill:
   with their settings, and "Thread network" (role, network, channel, PAN
   ID, border routing) while the agent runs.
 - **Security:** the login (below); the web interface with its switch
-  (switching it off asks first) and `webui listen`; `telnet` with `telnet
-  listen` (switching it on asks first: a root shell without a password).
+  (switching it off asks first) and `webui listen`; `telnet` (switching it on asks first: a root shell without a password,
+  accessible only through the USB network).
   While anything is reachable from all networks without a login, the
   view's head shows a warning pill that names it.
 - **System:** about (device, release, kernel, running time), "Reboot"
@@ -130,7 +130,7 @@ Echo is back. In the API, `set`, `unset`, `enable` and `disable` answer
 buttons, more a list). A service or setting the page has no place for yet,
 from a newer image, shows under "Advanced" in the category of its service,
 or under System, so none is ever missing. Choosing "All networks" for
-`webui listen`, `telnet listen`, `zigbee listen` or `thread listen` asks
+`webui listen`, `zigbee listen` or `thread listen` asks
 first, saying who can then reach what; the confirm is red, and "Cancel"
 leaves the setting as it was. On a phone each row's explanation is behind
 an "i" button; on a touch screen every control has a hit area of at least
